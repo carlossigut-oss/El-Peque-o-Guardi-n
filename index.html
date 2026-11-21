@@ -47,7 +47,7 @@
       touch-action: none;
     }
 
-    /* Barra superior rápida (Sonido y Reiniciar) */
+    /* Barra superior rápida (Sonido y Pausa) */
     #hud-top-actions {
       position: absolute;
       top: 12px;
@@ -195,7 +195,7 @@
       margin-bottom: 2px;
     }
 
-    /* Pantallas superpuestas (Inicio, Game Over, Victoria) */
+    /* Pantallas superpuestas (Inicio, Game Over, Pausa, Victoria) */
     .overlay-modal {
       position: absolute;
       inset: 0;
@@ -311,10 +311,8 @@
       font-weight: 700;
     }
 
-    /* ===== Mejoras móvil / tablet ===== */
     * { -webkit-tap-highlight-color: transparent; }
 
-    /* dvh: evita que las barras del navegador móvil tapen los controles inferiores */
     @supports (height: 100dvh) {
       html, body { height: 100dvh; }
       #game-container {
@@ -325,11 +323,9 @@
       }
     }
 
-    /* Zonas seguras (notch / barra de gestos) */
     .controls-left  { left: max(2.2%, env(safe-area-inset-left, 0px)); bottom: max(2.6%, env(safe-area-inset-bottom, 0px)); }
     .controls-right { right: max(2.2%, env(safe-area-inset-right, 0px)); bottom: max(2.6%, env(safe-area-inset-bottom, 0px)); }
 
-    /* Objetivos táctiles de al menos 44 px */
     .btn-climb {
       width: clamp(44px, 4.8vw, 52px);
       height: clamp(44px, 5vw, 52px);
@@ -337,7 +333,6 @@
     .hud-pill-btn { padding: 8px 14px; min-height: 36px; }
     .hud-pill-btn[hidden] { display: none; }
 
-    /* Tarjetas: nunca se salen de la pantalla */
     .modal-card { max-height: 100%; overflow-y: auto; }
     .cta-btn.hidden { display: none; }
     .cta-btn.secondary {
@@ -359,14 +354,12 @@
       .cta-btn { padding: 8px 28px; }
     }
 
-    /* Guía de controles según el dispositivo */
     .guide-touch { display: none; }
     @media (pointer: coarse) {
       .guide-kb { display: none; }
       .guide-touch { display: grid; }
     }
 
-    /* Aviso para girar el dispositivo */
     #rotateHint {
       display: none;
       position: fixed;
@@ -391,17 +384,14 @@
 <body>
   <div id="rotateHint"><div><span>📱↻</span>Gira el dispositivo en horizontal para jugar</div></div>
   <div id="game-container">
-    <!-- Lienzo principal 960x540 -->
     <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-    <!-- Botones superiores HUD (Sonido y Reiniciar) -->
     <div id="hud-top-actions">
       <button id="btnAudioToggle" class="hud-pill-btn" title="Silenciar o activar sonido">🔊 Sonido</button>
       <button id="btnPause" class="hud-pill-btn" title="Pausa (P / Esc)">⏸ Pausa</button>
       <button id="btnFullscreen" class="hud-pill-btn" title="Pantalla completa" hidden>⛶</button>
     </div>
 
-    <!-- Controles táctiles / clicables visibles en pantalla -->
     <div id="touch-controls">
       <div class="controls-left">
         <button id="btnLeft" class="ctrl-btn btn-move" aria-label="Izquierda">◀</button>
@@ -423,7 +413,6 @@
       </div>
     </div>
 
-    <!-- Pantalla de Inicio -->
     <div id="startScreen" class="overlay-modal">
       <div class="modal-card">
         <h1 class="modal-title">EL PEQUEÑO GUARDIÁN DEL VALLE</h1>
@@ -447,7 +436,6 @@
       </div>
     </div>
 
-    <!-- Pantalla de Game Over -->
     <div id="gameOverScreen" class="overlay-modal hidden">
       <div class="modal-card" style="border-color: rgba(248, 113, 113, 0.75);">
         <h2 class="modal-title" style="background: linear-gradient(180deg, #fecaca, #ef4444); -webkit-background-clip: text;">
@@ -456,7 +444,7 @@
         <p id="gameOverCause" class="modal-desc" style="font-size: 17px; font-weight: 700; color: #fca5a5;">
           Has sido derrotado en las praderas.
         </p>
-        <p class="modal-desc">
+        <p id="gameOverTip" class="modal-desc">
           Usa el salto simple para esquivar ráfagas sonoras, el doble salto para superar rayos eléctricos y los champiñones para alcanzar copas altas con hierbas curativas.
         </p>
         <div class="modal-actions">
@@ -466,7 +454,6 @@
       </div>
     </div>
 
-    <!-- Pantalla de Pausa -->
     <div id="pauseScreen" class="overlay-modal hidden">
       <div class="modal-card">
         <h2 class="modal-title">PAUSA</h2>
@@ -477,12 +464,11 @@
       </div>
     </div>
 
-    <!-- Pantalla de Victoria -->
     <div id="victoryScreen" class="overlay-modal hidden">
       <div class="modal-card" style="border-color: rgba(253, 224, 71, 0.88);">
         <h2 class="modal-title">¡VICTORIA EN EL VALLE!</h2>
         <p class="modal-desc">
-          ¡Has derrotado al <strong>Jefe Malo</strong> y destruido su báculo oscuro! Los bosques, ríos y praderas vuelven a brillar en paz gracias al Pequeño Guardián.
+          ¡Has escapado de la dimensión del <strong>Rubtóculus</strong> tras derrotar al <strong>Jefe Malo</strong>! Los bosques, ríos y praderas vuelven a brillar en paz gracias al Pequeño Guardián.
         </p>
         <div id="victoryStats" class="stats-pill">
           Tiempo: 00:00 | Enemigos derrotados: 0 | Vida restante: 100%
@@ -497,7 +483,7 @@
     (() => {
       'use strict';
 
-      // Compatibilidad: ctx.roundRect no existe en Safari < 16 / WebViews antiguos
+      // Polyfill para roundRect en navegadores antiguos
       if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
         CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
           r = Math.max(0, Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2));
@@ -510,13 +496,10 @@
         };
       }
 
-      // =========================================================================
-      // 1. CONSTANTES DEL MOTOR Y FÍSICA CALIBRADA
-      // =========================================================================
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d');
 
-      // Resolución del lienzo ajustada a la pantalla (máx. 2x) para que se vea nítido
+      // Ajuste de resolución DPR sin alterar dimensiones lógicas
       function fitCanvas() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const r = canvas.getBoundingClientRect();
@@ -533,15 +516,13 @@
       if (window.ResizeObserver) new ResizeObserver(fitCanvas).observe(canvas);
       fitCanvas();
 
+      // Constantes físicas y de mundo
       const W = 960;
       const H = 540;
       const GROUND_Y = 448;
       const LEVEL_WIDTH = 5400;
+      const LEVEL2_WIDTH = 4400;
 
-      // Física exacta:
-      // Salto normal: H1 = 600^2 / (2 * 1500) = 120 px
-      // Doble salto: añade ~104 px -> total ~224 px (supera rayos de 138 px)
-      // Champiñón saltarín: v0 = 2 * JUMP_VEL = 1200 -> H = 4 * H1 = 480 px (4x altura de salto normal)
       const GRAVITY = 1500;
       const JUMP_VEL = 600;
       const DOUBLE_JUMP_VEL = 560;
@@ -550,7 +531,7 @@
       const CLIMB_SPEED = 195;
 
       // =========================================================================
-      // 2. SISTEMA DE SONIDO PROCEDURAL (WEB AUDIO API)
+      // SISTEMA DE SONIDO PROCEDURAL (WEB AUDIO API)
       // =========================================================================
       class SoundFX {
         constructor() {
@@ -562,16 +543,10 @@
           try {
             if (!this.ctx) {
               const AudioCtx = window.AudioContext || window.webkitAudioContext;
-              if (AudioCtx) {
-                this.ctx = new AudioCtx();
-              }
+              if (AudioCtx) this.ctx = new AudioCtx();
             }
-            if (this.ctx && this.ctx.state === 'suspended') {
-              this.ctx.resume();
-            }
-          } catch (err) {
-            // Ignorar si el navegador requiere interacción adicional
-          }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          } catch (err) {}
         }
 
         toggleMute() {
@@ -583,122 +558,100 @@
           if (this.muted) return;
           this.unlock();
           if (!this.ctx) return;
-
           try {
             const now = this.ctx.currentTime + delay;
             const osc = this.ctx.createOscillator();
             const vol = this.ctx.createGain();
-
             osc.type = type;
             osc.frequency.setValueAtTime(fStart, now);
             if (fEnd !== fStart) {
               osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + duration);
             }
-
             vol.gain.setValueAtTime(0.001, now);
             vol.gain.linearRampToValueAtTime(gain, now + 0.012);
             vol.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
             osc.connect(vol);
             vol.connect(this.ctx.destination);
             osc.start(now);
             osc.stop(now + duration + 0.02);
-          } catch (err) {
-            // Protección contra estados transitorios de AudioContext
-          }
+          } catch (err) {}
         }
 
         noise({ duration = 0.15, filterFreq = 1200, filterType = 'bandpass', gain = 0.22 }) {
           if (this.muted) return;
           this.unlock();
           if (!this.ctx) return;
-
           try {
             const now = this.ctx.currentTime;
             const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
             const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
             const data = buffer.getChannelData(0);
-            for (let i = 0; i < bufferSize; i++) {
-              data[i] = Math.random() * 2 - 1;
-            }
-
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
             const src = this.ctx.createBufferSource();
             src.buffer = buffer;
-
             const filter = this.ctx.createBiquadFilter();
             filter.type = filterType;
             filter.frequency.setValueAtTime(filterFreq, now);
             filter.frequency.exponentialRampToValueAtTime(Math.max(60, filterFreq * 0.35), now + duration);
-
             const vol = this.ctx.createGain();
             vol.gain.setValueAtTime(gain, now);
             vol.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
             src.connect(filter);
             filter.connect(vol);
             vol.connect(this.ctx.destination);
             src.start(now);
             src.stop(now + duration + 0.02);
-          } catch (err) {
-            // Protección contra estados transitorios
-          }
+          } catch (err) {}
         }
 
-        jump() {
-          this.tone({ type: 'triangle', fStart: 245, fEnd: 540, duration: 0.14, gain: 0.2 });
-        }
-
+        jump() { this.tone({ type: 'triangle', fStart: 245, fEnd: 540, duration: 0.14, gain: 0.2 }); }
         doubleJump() {
           this.tone({ type: 'sine', fStart: 360, fEnd: 680, duration: 0.11, gain: 0.18 });
           this.tone({ type: 'triangle', fStart: 520, fEnd: 880, duration: 0.13, gain: 0.15, delay: 0.04 });
         }
-
         vineJump() {
           this.tone({ type: 'triangle', fStart: 310, fEnd: 690, duration: 0.15, gain: 0.21 });
           this.tone({ type: 'sine', fStart: 450, fEnd: 820, duration: 0.12, gain: 0.13, delay: 0.03 });
         }
-
         mushroom() {
           this.tone({ type: 'sine', fStart: 175, fEnd: 740, duration: 0.32, gain: 0.24 });
           this.tone({ type: 'triangle', fStart: 270, fEnd: 950, duration: 0.25, gain: 0.14, delay: 0.05 });
         }
-
         sword() {
           this.noise({ duration: 0.13, filterFreq: 1900, filterType: 'bandpass', gain: 0.24 });
           this.tone({ type: 'triangle', fStart: 640, fEnd: 185, duration: 0.11, gain: 0.12 });
         }
-
         scream() {
           this.tone({ type: 'sawtooth', fStart: 620, fEnd: 230, duration: 0.36, gain: 0.16 });
           this.tone({ type: 'sine', fStart: 655, fEnd: 265, duration: 0.34, gain: 0.13, delay: 0.02 });
         }
-
         lightning() {
           this.noise({ duration: 0.28, filterFreq: 2600, filterType: 'highpass', gain: 0.22 });
           this.tone({ type: 'sawtooth', fStart: 950, fEnd: 130, duration: 0.3, gain: 0.18 });
         }
-
         heal() {
           const notes = [523.25, 659.25, 783.99, 1046.5];
           notes.forEach((f, idx) => {
             this.tone({ type: 'sine', fStart: f, fEnd: f * 1.03, duration: 0.16, gain: 0.16, delay: idx * 0.06 });
           });
         }
-
         damage() {
           this.tone({ type: 'sawtooth', fStart: 230, fEnd: 85, duration: 0.24, gain: 0.22 });
           this.tone({ type: 'square', fStart: 170, fEnd: 70, duration: 0.22, gain: 0.15, delay: 0.03 });
         }
-
         enemyDefeat() {
           this.tone({ type: 'square', fStart: 215, fEnd: 65, duration: 0.16, gain: 0.2 });
           this.noise({ duration: 0.1, filterFreq: 900, filterType: 'lowpass', gain: 0.18 });
         }
-
-        quicksand() {
-          this.tone({ type: 'triangle', fStart: 120, fEnd: 185, duration: 0.09, gain: 0.14 });
+        quicksand() { this.tone({ type: 'triangle', fStart: 120, fEnd: 185, duration: 0.09, gain: 0.14 }); }
+        portal() {
+          this.tone({ type: 'sine', fStart: 220, fEnd: 880, duration: 0.75, gain: 0.2 });
+          this.tone({ type: 'triangle', fStart: 330, fEnd: 1120, duration: 0.85, gain: 0.16, delay: 0.1 });
         }
-
+        meteor() {
+          this.noise({ duration: 0.24, filterFreq: 750, filterType: 'lowpass', gain: 0.22 });
+          this.tone({ type: 'sawtooth', fStart: 290, fEnd: 65, duration: 0.24, gain: 0.16 });
+        }
         victory() {
           const notes = [
             { f: 523.25, d: 0.14, t: 0 },
@@ -712,7 +665,6 @@
             this.tone({ type: 'triangle', fStart: n.f, fEnd: n.f, duration: n.d, gain: 0.2, delay: n.t });
           });
         }
-
         gameOver() {
           const notes = [329.63, 293.66, 261.63, 220.0];
           notes.forEach((f, idx) => {
@@ -722,8 +674,6 @@
       }
 
       const sound = new SoundFX();
-
-      // Almacenamiento seguro (puede no estar disponible en modo privado / file://)
       const store = {
         get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
         set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -731,25 +681,11 @@
       sound.muted = store.get('guardian_muted') === '1';
 
       // =========================================================================
-      // 3. GESTIÓN DE CONTROLES (TECLADO + TÁCTILES / PUNTERO)
+      // GESTIÓN DE CONTROLES (TECLADO Y TÁCTILES/PUNTERO)
       // =========================================================================
-      const input = {
-        left: false,
-        right: false,
-        climbUp: false,
-        climbDown: false,
-        jumpPressed: false,
-        attackPressed: false
-      };
-
+      const input = { left: false, right: false, climbUp: false, climbDown: false, jumpPressed: false, attackPressed: false };
       const keys = {};
-      const pointerBtns = {
-        left: false,
-        right: false,
-        up: false,
-        down: false,
-        jump: false
-      };
+      const pointerBtns = { left: false, right: false, up: false, down: false, jump: false };
 
       function refreshInput() {
         input.left = !!(keys['ArrowLeft'] || keys['KeyA'] || pointerBtns.left);
@@ -759,12 +695,9 @@
       }
 
       window.addEventListener('keydown', (e) => {
-        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
-          e.preventDefault();
-        }
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
         sound.unlock();
 
-        // Pausa
         if (e.code === 'KeyP' || e.code === 'Escape') {
           if (!e.repeat) {
             if (gameState === 'PLAYING') pauseGame();
@@ -773,27 +706,26 @@
           return;
         }
 
-        // Empezar / reintentar con el teclado desde las pantallas superpuestas
         if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') &&
             (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'VICTORY') &&
             performance.now() >= overlayReadyAt) {
           e.preventDefault();
-          keys[e.code] = true; // evita que la repetición de tecla cuente como salto/ataque
+          keys[e.code] = true;
           refreshInput();
-          startNewGame(gameState === 'GAMEOVER' && checkpointReached);
+          if (gameState === 'GAMEOVER') {
+            if (currentLevel === 2) startLevel2(savedLevel2Hp);
+            else startNewGame(checkpointReached);
+          } else {
+            startNewGame(false);
+          }
           return;
         }
 
         const alreadyDown = !!keys[e.code];
         keys[e.code] = true;
-
         if (!alreadyDown) {
-          if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
-            input.jumpPressed = true;
-          }
-          if (e.code === 'KeyZ' || e.code === 'KeyJ' || e.code === 'Enter') {
-            input.attackPressed = true;
-          }
+          if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') input.jumpPressed = true;
+          if (e.code === 'KeyZ' || e.code === 'KeyJ' || e.code === 'Enter') input.attackPressed = true;
         }
         refreshInput();
       });
@@ -816,37 +748,19 @@
         refreshInput();
       }
 
-      window.addEventListener('blur', () => {
-        releaseAllInputs();
-        pauseGame();
-      });
+      window.addEventListener('blur', () => { releaseAllInputs(); pauseGame(); });
 
       function bindPointerButton(id, onDown, onUp) {
         const el = document.getElementById(id);
         if (!el) return;
-
-        const downHandler = (e) => {
-          e.preventDefault();
-          sound.unlock();
-          el.classList.add('pressed');
-          onDown();
-          refreshInput();
-        };
-
-        const upHandler = (e) => {
-          e.preventDefault();
-          el.classList.remove('pressed');
-          onUp();
-          refreshInput();
-        };
-
+        const downHandler = (e) => { e.preventDefault(); sound.unlock(); el.classList.add('pressed'); onDown(); refreshInput(); };
+        const upHandler = (e) => { e.preventDefault(); el.classList.remove('pressed'); onUp(); refreshInput(); };
         el.addEventListener('pointerdown', downHandler);
         el.addEventListener('pointerup', upHandler);
         el.addEventListener('pointerleave', upHandler);
         el.addEventListener('pointercancel', upHandler);
       }
 
-      // Cruceta: el dedo puede deslizarse de un botón a otro sin soltar
       function dpadSet(pid, id) {
         const prev = dpadPointers.get(pid);
         if (prev === id) return;
@@ -873,50 +787,26 @@
       Object.keys(dpadMap).forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          sound.unlock();
-          dpadSet(e.pointerId, id);
-        });
-        el.addEventListener('pointermove', (e) => {
-          if (dpadPointers.has(e.pointerId)) dpadSet(e.pointerId, dpadHit(e));
-        });
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.unlock(); dpadSet(e.pointerId, id); });
+        el.addEventListener('pointermove', (e) => { if (dpadPointers.has(e.pointerId)) dpadSet(e.pointerId, dpadHit(e)); });
         const release = (e) => { e.preventDefault(); dpadSet(e.pointerId, null); };
         el.addEventListener('pointerup', release);
         el.addEventListener('pointercancel', release);
         el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') dpadSet(e.pointerId, null); });
       });
 
-      // Sin menú contextual por pulsación larga y sin foco residual en botones
-      document.addEventListener('contextmenu', (e) => {
-        if (e.target.closest && e.target.closest('#game-container')) e.preventDefault();
-      });
-      const dropButtonFocus = () => {
-        const a = document.activeElement;
-        if (a && a.tagName === 'BUTTON') a.blur();
-      };
+      document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('#game-container')) e.preventDefault(); });
+      const dropButtonFocus = () => { const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); };
       document.addEventListener('pointerup', dropButtonFocus);
       document.addEventListener('click', dropButtonFocus);
-      bindPointerButton('btnJump', () => {
-        if (!pointerBtns.jump) input.jumpPressed = true;
-        pointerBtns.jump = true;
-      }, () => {
-        pointerBtns.jump = false;
-      });
-      bindPointerButton('btnSword', () => {
-        input.attackPressed = true;
-      }, () => {});
+      bindPointerButton('btnJump', () => { if (!pointerBtns.jump) input.jumpPressed = true; pointerBtns.jump = true; }, () => { pointerBtns.jump = false; });
+      bindPointerButton('btnSword', () => { input.attackPressed = true; }, () => {});
 
       // =========================================================================
-      // 4. UTILIDADES AABB, PARTÍCULAS Y TEXTO FLOTANTE
+      // UTILIDADES AABB, PARTÍCULAS Y TEXTO FLOTANTE
       // =========================================================================
       function aabb(a, b) {
-        return (
-          a.x < b.x + b.w &&
-          a.x + a.w > b.x &&
-          a.y < b.y + b.h &&
-          a.y + a.h > b.y
-        );
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
       }
 
       function clamp(v, min, max) {
@@ -931,8 +821,7 @@
           const angle = Math.random() * Math.PI * 2;
           const spd = (0.3 + Math.random() * 0.7) * speed;
           particles.push({
-            x,
-            y,
+            x, y,
             vx: Math.cos(angle) * spd,
             vy: Math.sin(angle) * spd - 45,
             color,
@@ -945,20 +834,15 @@
       }
 
       function emitFloatingText(x, y, text, color = '#ffffff') {
-        floatingTexts.push({
-          x,
-          y,
-          text,
-          color,
-          life: 1.05,
-          maxLife: 1.05
-        });
+        floatingTexts.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
       }
 
       // =========================================================================
-      // 5. ESTADO DEL JUEGO Y CONSTRUCCIÓN DEL NIVEL (5400 PX)
+      // ESTADO GLOBAL DEL JUEGO (NIVEL 1 Y NIVEL 2)
       // =========================================================================
       let gameState = 'START'; // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER' | 'VICTORY'
+      let currentLevel = 1;
+      let savedLevel2Hp = 100;
       let overlayReadyAt = 0;
       let checkpointReached = false;
       let checkpointTime = 0;
@@ -966,11 +850,7 @@
       let enemiesDefeated = 0;
       let screenShake = 0;
 
-      const camera = {
-        x: 0,
-        y: 0,
-        arenaLocked: false
-      };
+      const camera = { x: 0, y: 0, arenaLocked: false };
 
       let player = null;
       let trees = [];
@@ -983,7 +863,21 @@
       let projectiles = [];
       let boss = null;
 
-      function createPlayer() {
+      // Cinemática de derrota del Jefe Malo (Rubtóculus y Portal Dimensional)
+      let bossCutscene = null;
+
+      // Entidades del Nivel 2 (Dimensión del Rubtóculus)
+      let lavaRivers = [];
+      let rocks = [];
+      let meteors = [];
+      let meteorSpawnTimer = 2.4;
+      let lavaCrabs = [];
+      let crabSticks = [];
+      let level2Stars = [];
+      let level2IntroTimer = 0;
+      let exitPortal = null;
+
+      function createPlayer(initialHp = 100) {
         return {
           x: 100,
           y: GROUND_Y - 42,
@@ -992,7 +886,7 @@
           vx: 0,
           vy: 0,
           facing: 1,
-          hp: 100,
+          hp: initialHp,
           maxHp: 100,
           onGround: false,
           jumpsUsed: 0,
@@ -1011,14 +905,28 @@
           walkAnim: 0,
           coyote: 0,
           jumpBuffer: 0,
-          blinkTimer: 2.2
+          blinkTimer: 2.2,
+          cutsceneScale: 1,
+          cutsceneAngle: 0
         };
       }
 
+      // =========================================================================
+      // NIVEL 1: EL VALLE ENCANTADO
+      // =========================================================================
       function buildLevel() {
+        currentLevel = 1;
         particles = [];
         floatingTexts = [];
         projectiles = [];
+        bossCutscene = null;
+        lavaRivers = [];
+        rocks = [];
+        meteors = [];
+        lavaCrabs = [];
+        crabSticks = [];
+        exitPortal = null;
+        level2IntroTimer = 0;
         levelTime = 0;
         enemiesDefeated = 0;
         screenShake = 0;
@@ -1026,72 +934,53 @@
         camera.y = 0;
         camera.arenaLocked = false;
 
-        player = createPlayer();
+        player = createPlayer(100);
 
-        // Árboles sólidos (bajos ~85px, medianos ~165px, muy altos ~275-305px)
-        // Solo se cruzan por encima usando escalones, champiñones (4x) o enredaderas
         trees = [
-          // Tramo 1: Pradera inicial y escalones arbóreos
           { x: 330, w: 86, h: 85, type: 'low' },
           { x: 470, w: 96, h: 165, type: 'medium' },
           { x: 760, w: 86, h: 85, type: 'low' },
-          { x: 1060, w: 112, h: 275, type: 'tall' }, // Árbol muy alto con champiñón y enredadera
-
-          // Tramo 2: Bosque profundo y arenas movedizas
-          { x: 1660, w: 118, h: 305, type: 'tall' }, // Árbol muy alto (requiere champiñón 4x o enredadera)
+          { x: 1060, w: 112, h: 275, type: 'tall' },
+          { x: 1660, w: 118, h: 305, type: 'tall' },
           { x: 2060, w: 94, h: 165, type: 'medium' },
           { x: 2340, w: 86, h: 85, type: 'low' },
-
-          // Tramo 3: Lagos profundos y plataformas arbóreas
-          { x: 2820, w: 92, h: 150, type: 'medium' }, // Isla-árbol en medio del Lago 1
-          { x: 3290, w: 114, h: 280, type: 'tall' }, // Árbol muy alto tras Lago 1 con enredadera y champiñón
-
-          // Tramo 4: Senda de los Brujos Eléctricos antes de la Arena
+          { x: 2820, w: 92, h: 150, type: 'medium' },
+          { x: 3290, w: 114, h: 280, type: 'tall' },
           { x: 3820, w: 86, h: 85, type: 'low' },
           { x: 4140, w: 96, h: 165, type: 'medium' },
-
-          // Tramo 5: Arena del Jefe Malo (x = 4500 a 5300)
           { x: 4530, w: 88, h: 155, type: 'medium' },
           { x: 5210, w: 88, h: 155, type: 'medium' }
-        ].map(t => ({
-          ...t,
-          y: GROUND_Y - t.h
-        }));
+        ].map(t => ({ ...t, y: GROUND_Y - t.h }));
 
-        // 9 Champiñones saltarines (impulso 4x altura de salto normal)
         mushrooms = [
-          { x: 405, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },   // Impulso hacia árbol mediano (x=470)
-          { x: 930, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },   // Delante del árbol muy alto (x=1060)
-          { x: 1525, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },  // Delante del árbol gigante (x=1660, h=305)
-          { x: 1965, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },  // Impulso hacia árbol mediano (x=2060)
-          { x: 2560, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },  // Impulso antes del Lago 1 hacia isla-árbol (x=2820)
-          { x: 3175, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },  // Delante del árbol muy alto (x=3290)
-          { x: 4035, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },  // Impulso hacia árbol mediano con hierba (x=4140)
-          { x: 4635, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },  // Champiñón táctico izquierdo en arena del Jefe
-          { x: 5145, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 }   // Champiñón táctico derecho en arena del Jefe
+          { x: 405, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 930, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 1525, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 1965, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 2560, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 3175, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 4035, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 4635, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 },
+          { x: 5145, y: GROUND_Y - 34, w: 46, h: 34, bounceAnim: 0 }
         ];
 
-        // Enredaderas colgando junto a los árboles muy altos (sobresalen 36px sobre la copa)
         vines = [
           { x: 1044, topY: GROUND_Y - 275 - 36, bottomY: GROUND_Y - 12, sway: 0.2 },
           { x: 1644, topY: GROUND_Y - 305 - 36, bottomY: GROUND_Y - 12, sway: 1.3 },
           { x: 3274, topY: GROUND_Y - 280 - 36, bottomY: GROUND_Y - 12, sway: 2.4 }
         ];
 
-        // Lagos profundos (el jugador se hunde poco a poco con gravedad reducida hasta ahogarse)
         lakes = [
-          { x: 2630, w: 420, depth: 78 }, // Rodea la isla-árbol x=2820
+          { x: 2630, w: 420, depth: 78 },
           { x: 3480, w: 230, depth: 78 }
         ];
 
-        // Arenas movedizas en el suelo (escapar pulsando SALTAR varias veces)
         quicksands = [
           { x: 1255, w: 190 },
           { x: 2195, w: 120 },
           { x: 3930, w: 90 }
         ];
 
-        // Hierbas medicinales (+10% vida) en zonas altas de difícil acceso
         herbs = [
           { x: 498, y: GROUND_Y - 165 - 30, w: 28, h: 28, collected: false, bob: 0.1 },
           { x: 1098, y: GROUND_Y - 275 - 30, w: 28, h: 28, collected: false, bob: 0.8 },
@@ -1101,161 +990,19 @@
           { x: 4174, y: GROUND_Y - 165 - 30, w: 28, h: 28, collected: false, bob: 3.6 }
         ];
 
-        // Enemigos normales (todos mueren de 1 golpe certero de espada):
-        // 4 Fantasmas, 3 Brujos eléctricos, 3 Monstruos invisibles con ropa
         enemies = [
-          // 4 Fantasmas (patrullan ida y vuelta y lanzan ráfaga sonora paralizante a ras de suelo)
-          {
-            id: 'ghost_1',
-            type: 'ghost',
-            x: 640,
-            y: GROUND_Y - 56,
-            w: 38,
-            h: 48,
-            minX: 580,
-            maxX: 730,
-            speed: 145,
-            dir: 1,
-            cooldown: 1.4,
-            screamAnim: 0,
-            alive: true
-          },
-          {
-            id: 'ghost_2',
-            type: 'ghost',
-            x: 1850,
-            y: GROUND_Y - 56,
-            w: 38,
-            h: 48,
-            minX: 1795,
-            maxX: 1945,
-            speed: 150,
-            dir: -1,
-            cooldown: 1.5,
-            screamAnim: 0,
-            alive: true
-          },
-          {
-            id: 'ghost_3',
-            type: 'ghost',
-            x: 2470,
-            y: GROUND_Y - 56,
-            w: 38,
-            h: 48,
-            minX: 2435,
-            maxX: 2540,
-            speed: 145,
-            dir: 1,
-            cooldown: 1.4,
-            screamAnim: 0,
-            alive: true
-          },
-          {
-            id: 'ghost_4',
-            type: 'ghost',
-            x: 3750,
-            y: GROUND_Y - 56,
-            w: 38,
-            h: 48,
-            minX: 3720,
-            maxX: 3805,
-            speed: 150,
-            dir: -1,
-            cooldown: 1.4,
-            screamAnim: 0,
-            alive: true
-          },
-
-          // 3 Brujos eléctricos (estáticos; lanzan rayo alto que exige DOBLE SALTO)
-          {
-            id: 'wizard_1',
-            type: 'wizard',
-            x: 1470,
-            y: GROUND_Y - 62,
-            w: 40,
-            h: 62,
-            dir: -1,
-            cooldown: 1.8,
-            chargeTimer: 0,
-            alive: true
-          },
-          {
-            id: 'wizard_2',
-            type: 'wizard',
-            x: 3120,
-            y: GROUND_Y - 62,
-            w: 40,
-            h: 62,
-            dir: -1,
-            cooldown: 1.8,
-            chargeTimer: 0,
-            alive: true
-          },
-          {
-            id: 'wizard_3',
-            type: 'wizard',
-            x: 4340,
-            y: GROUND_Y - 62,
-            w: 40,
-            h: 62,
-            dir: -1,
-            cooldown: 1.7,
-            chargeTimer: 0,
-            alive: true
-          },
-
-          // 3 Monstruos invisibles con ropa (persiguen cuerpo a cuerpo, NO pueden saltar ni subir árboles)
-          {
-            id: 'inv_1',
-            type: 'invisible',
-            x: 880,
-            y: GROUND_Y - 54,
-            w: 36,
-            h: 54,
-            homeX: 880,
-            minX: 855,
-            maxX: 915,
-            speed: 190,
-            dir: -1,
-            slashTimer: 0,
-            walkPhase: 0,
-            alive: true
-          },
-          {
-            id: 'inv_2',
-            type: 'invisible',
-            x: 2010,
-            y: GROUND_Y - 54,
-            w: 36,
-            h: 54,
-            homeX: 2010,
-            minX: 1995,
-            maxX: 2045,
-            speed: 195,
-            dir: -1,
-            slashTimer: 0,
-            walkPhase: 0,
-            alive: true
-          },
-          {
-            id: 'inv_3',
-            type: 'invisible',
-            x: 4270,
-            y: GROUND_Y - 54,
-            w: 36,
-            h: 54,
-            homeX: 4270,
-            minX: 4245,
-            maxX: 4320,
-            speed: 195,
-            dir: -1,
-            slashTimer: 0,
-            walkPhase: 0,
-            alive: true
-          }
+          { id: 'ghost_1', type: 'ghost', x: 640, y: GROUND_Y - 56, w: 38, h: 48, minX: 580, maxX: 730, speed: 145, dir: 1, cooldown: 1.4, screamAnim: 0, alive: true },
+          { id: 'ghost_2', type: 'ghost', x: 1850, y: GROUND_Y - 56, w: 38, h: 48, minX: 1795, maxX: 1945, speed: 150, dir: -1, cooldown: 1.5, screamAnim: 0, alive: true },
+          { id: 'ghost_3', type: 'ghost', x: 2470, y: GROUND_Y - 56, w: 38, h: 48, minX: 2435, maxX: 2540, speed: 145, dir: 1, cooldown: 1.4, screamAnim: 0, alive: true },
+          { id: 'ghost_4', type: 'ghost', x: 3750, y: GROUND_Y - 56, w: 38, h: 48, minX: 3720, maxX: 3805, speed: 150, dir: -1, cooldown: 1.4, screamAnim: 0, alive: true },
+          { id: 'wizard_1', type: 'wizard', x: 1470, y: GROUND_Y - 62, w: 40, h: 62, dir: -1, cooldown: 1.8, chargeTimer: 0, alive: true },
+          { id: 'wizard_2', type: 'wizard', x: 3120, y: GROUND_Y - 62, w: 40, h: 62, dir: -1, cooldown: 1.8, chargeTimer: 0, alive: true },
+          { id: 'wizard_3', type: 'wizard', x: 4340, y: GROUND_Y - 62, w: 40, h: 62, dir: -1, cooldown: 1.7, chargeTimer: 0, alive: true },
+          { id: 'inv_1', type: 'invisible', x: 880, y: GROUND_Y - 54, w: 36, h: 54, homeX: 880, minX: 855, maxX: 915, speed: 190, dir: -1, slashTimer: 0, walkPhase: 0, alive: true },
+          { id: 'inv_2', type: 'invisible', x: 2010, y: GROUND_Y - 54, w: 36, h: 54, homeX: 2010, minX: 1995, maxX: 2045, speed: 195, dir: -1, slashTimer: 0, walkPhase: 0, alive: true },
+          { id: 'inv_3', type: 'invisible', x: 4270, y: GROUND_Y - 54, w: 36, h: 54, homeX: 4270, minX: 4245, maxX: 4320, speed: 195, dir: -1, slashTimer: 0, walkPhase: 0, alive: true }
         ];
 
-        // JEFE MALO (Arena final x = 4500 a 5300)
         boss = {
           id: 'boss_malo',
           x: 5040,
@@ -1267,8 +1014,9 @@
           dir: -1,
           speed: 165,
           invulnTimer: 0,
+          stunTimer: 0,
           actionTimer: 1.6,
-          state: 'chase', // 'chase' | 'windup_scream' | 'windup_lightning' | 'slash'
+          state: 'chase',
           stateTimer: 0,
           walkPhase: 0,
           alive: true
@@ -1276,7 +1024,222 @@
       }
 
       // =========================================================================
-      // 6. MECÁNICA DE ENREDADERAS, SALTO Y COMBATE DEL PROTAGONISTA
+      // NIVEL 2: LA DIMENSIÓN DEL RUBTÓCULUS
+      // =========================================================================
+      function buildLevel2(carriedHp) {
+        currentLevel = 2;
+        const hpToUse = Math.max(10, Math.round(carriedHp || savedLevel2Hp || 100));
+        savedLevel2Hp = hpToUse;
+
+        particles = [];
+        floatingTexts = [];
+        projectiles = [];
+        bossCutscene = null;
+        trees = [];
+        mushrooms = [];
+        vines = [];
+        lakes = [];
+        quicksands = [];
+        herbs = [];
+        enemies = [];
+        boss = null;
+        meteors = [];
+        crabSticks = [];
+        meteorSpawnTimer = 2.0;
+        screenShake = 0;
+        camera.x = 0;
+        camera.y = 0;
+        camera.arenaLocked = false;
+        level2IntroTimer = 4.8;
+
+        player = createPlayer(hpToUse);
+        player.x = 90;
+        player.y = GROUND_Y - player.h;
+
+        // Estrellas parpadeantes en el cielo morado
+        level2Stars = [];
+        for (let i = 0; i < 115; i++) {
+          level2Stars.push({
+            x: (i * 197) % 1600,
+            y: 18 + ((i * 83) % (GROUND_Y - 70)),
+            r: (i % 3 === 0) ? 2.2 : 1.3,
+            twinkle: i * 0.7
+          });
+        }
+
+        // Ríos de lava ardiente
+        lavaRivers = [
+          { x: 420, w: 230 },
+          { x: 980, w: 320 },
+          { x: 1660, w: 580 }, // Gran abismo de lava bajo el reto de salto hacia atrás y arriba
+          { x: 2540, w: 340 },
+          { x: 3220, w: 420 }
+        ];
+
+        // Rocas volcánicas sólidas
+        rocks = [
+          // Tramo 1: Primer río de lava
+          { x: 290, y: GROUND_Y - 78, w: 95, h: 78 },
+          { x: 495, y: GROUND_Y - 125, w: 85, h: 28, floating: true },
+          { x: 690, y: GROUND_Y - 95, w: 105, h: 95 },
+
+          // Tramo 2: Segundo río de lava
+          { x: 870, y: GROUND_Y - 110, w: 90, h: 110 },
+          { x: 1090, y: GROUND_Y - 165, w: 100, h: 28, floating: true },
+          { x: 1330, y: GROUND_Y - 120, w: 110, h: 120 },
+
+          // Tramo 3: RETO DE SALTO DIFÍCIL
+          // 1) Roca base baja para iniciar el ascenso (y = 358)
+          { x: 1510, y: GROUND_Y - 90, w: 100, h: 90 },
+          // 2) Roca intermedia adelante sobre la lava (y = 273)
+          { x: 1730, y: GROUND_Y - 175, w: 105, h: 28, floating: true },
+          // 3) Roca más alta situada HACIA ATRÁS a la izquierda (y = 183)
+          { x: 1520, y: GROUND_Y - 265, w: 110, h: 26, floating: true },
+          // 4) Roca elevada superior para tomar impulso (y = 108)
+          { x: 1745, y: GROUND_Y - 340, w: 105, h: 26, floating: true },
+          // 5) Gran monolito rocoso muy alto que solo se supera con doble salto desde la roca superior (y = 83)
+          { x: 1960, y: GROUND_Y - 365, w: 120, h: 365 },
+
+          // Tramo 4: Meseta volcánica con cangrejos de lava y ríos posteriores
+          { x: 2400, y: GROUND_Y - 105, w: 105, h: 105 },
+          { x: 2660, y: GROUND_Y - 155, w: 105, h: 28, floating: true },
+          { x: 2920, y: GROUND_Y - 115, w: 115, h: 115 },
+
+          // Tramo 5: Último abismo de lava antes del portal de escape
+          { x: 3100, y: GROUND_Y - 90, w: 95, h: 90 },
+          { x: 3295, y: GROUND_Y - 150, w: 95, h: 26, floating: true },
+          { x: 3480, y: GROUND_Y - 210, w: 95, h: 26, floating: true },
+          { x: 3680, y: GROUND_Y - 120, w: 120, h: 120 }
+        ];
+
+        // Cangrejos de lava con pinzas ardientes
+        lavaCrabs = [
+          { id: 'crab_1', x: 795, y: GROUND_Y - 36, w: 46, h: 36, minX: 795, maxX: 865, speed: 110, dir: 1, walkPhase: 0, alive: true },
+          { id: 'crab_2', x: 1445, y: GROUND_Y - 36, w: 46, h: 36, minX: 1440, maxX: 1505, speed: 120, dir: -1, walkPhase: 0, alive: true },
+          { id: 'crab_3', x: 2260, y: GROUND_Y - 36, w: 46, h: 36, minX: 2245, maxX: 2395, speed: 135, dir: 1, walkPhase: 0, alive: true },
+          { id: 'crab_4', x: 3035, y: GROUND_Y - 36, w: 46, h: 36, minX: 3035, maxX: 3095, speed: 120, dir: -1, walkPhase: 0, alive: true },
+          { id: 'crab_5', x: 3840, y: GROUND_Y - 36, w: 46, h: 36, minX: 3810, maxX: 4060, speed: 140, dir: -1, walkPhase: 0, alive: true }
+        ];
+
+        // Portal de escape al final del Nivel 2
+        exitPortal = {
+          x: 4180,
+          y: GROUND_Y - 118,
+          w: 74,
+          h: 112
+        };
+      }
+
+      // =========================================================================
+      // COLISIONES SÓLIDAS (OBSTÁCULOS Y ENEMIGOS SIN SUPERPOSICIÓN)
+      // =========================================================================
+      function getSolidEnemiesList() {
+        const list = [];
+        if (currentLevel === 1) {
+          for (const en of enemies) {
+            if (en.alive) list.push(en);
+          }
+          if (boss && boss.alive) list.push(boss);
+        } else {
+          for (const crab of lavaCrabs) {
+            if (crab.alive) list.push(crab);
+          }
+        }
+        return list;
+      }
+
+      function resolveSolidObstacleCollisionsX() {
+        const solids = currentLevel === 1 ? trees : rocks;
+        for (const s of solids) {
+          if (aabb(player, s)) {
+            if (player.vx > 0) player.x = s.x - player.w;
+            else if (player.vx < 0) player.x = s.x + s.w;
+            player.vx = 0;
+          }
+        }
+      }
+
+      function resolveSolidObstacleCollisionsY() {
+        const solids = currentLevel === 1 ? trees : rocks;
+        for (const s of solids) {
+          if (aabb(player, s)) {
+            if (player.vy > 0) {
+              player.y = s.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+              player.jumpsUsed = 0;
+            } else if (player.vy < 0) {
+              player.y = s.y + s.h;
+              player.vy = 0;
+            }
+          }
+        }
+      }
+
+      function resolveEnemyCollisionsX() {
+        if (bossCutscene) return;
+        const pCenterX = player.x + player.w / 2;
+        for (const en of getSolidEnemiesList()) {
+          if (aabb(player, en)) {
+            const eCenterX = en.x + en.w / 2;
+            if (pCenterX <= eCenterX) {
+              player.x = en.x - player.w;
+            } else {
+              player.x = en.x + en.w;
+            }
+            player.vx = 0;
+            resolveSolidObstacleCollisionsX();
+          }
+        }
+      }
+
+      function resolveEnemyCollisionsY() {
+        if (bossCutscene) return;
+        const pCenterY = player.y + player.h / 2;
+        for (const en of getSolidEnemiesList()) {
+          if (aabb(player, en)) {
+            const eCenterY = en.y + en.h / 2;
+            if (player.vy >= 0 && pCenterY <= eCenterY) {
+              player.y = en.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+              player.jumpsUsed = 0;
+            } else if (player.vy < 0 && pCenterY > eCenterY) {
+              player.y = en.y + en.h;
+              player.vy = 0;
+            } else {
+              const pCenterX = player.x + player.w / 2;
+              const eCenterX = en.x + en.w / 2;
+              player.x = pCenterX <= eCenterX ? en.x - player.w : en.x + en.w;
+              resolveSolidObstacleCollisionsX();
+            }
+          }
+        }
+      }
+
+      function separateMovingEnemyFromPlayer(en, leftLimit, rightLimit) {
+        if (!aabb(player, en)) return;
+        const pCenterX = player.x + player.w / 2;
+        const eCenterX = en.x + en.w / 2;
+        if (pCenterX <= eCenterX) {
+          en.x = clamp(player.x + player.w, leftLimit, rightLimit);
+          if (aabb(player, en)) {
+            player.x = en.x - player.w;
+            resolveSolidObstacleCollisionsX();
+          }
+          en.dir = 1;
+        } else {
+          en.x = clamp(player.x - en.w, leftLimit, rightLimit);
+          if (aabb(player, en)) {
+            player.x = en.x + en.w;
+            resolveSolidObstacleCollisionsX();
+          }
+          en.dir = -1;
+        }
+      }
+
+      // =========================================================================
+      // MECÁNICAS DE ENREDADERAS, DAÑO, CURACIÓN Y ESTADOS
       // =========================================================================
       function detachFromVine(cooldown = 0.35) {
         player.onVine = false;
@@ -1288,22 +1251,15 @@
         detachFromVine(0.35);
         player.vy = -JUMP_VEL;
         player.onGround = false;
-        player.jumpsUsed = 1; // Conserva 1 salto extra en el aire (doble salto)
-
-        if (input.left) {
-          player.vx = -PLAYER_SPEED;
-          player.facing = -1;
-        } else if (input.right) {
-          player.vx = PLAYER_SPEED;
-          player.facing = 1;
-        }
-
+        player.jumpsUsed = 1;
+        if (input.left) { player.vx = -PLAYER_SPEED; player.facing = -1; }
+        else if (input.right) { player.vx = PLAYER_SPEED; player.facing = 1; }
         sound.vineJump();
         emitParticles(player.x + player.w / 2, player.y + player.h, '#86efac', 12, 150, 3.8, 280);
       }
 
-      function damagePlayer(amount, sourceX, causeText = 'Has sido derrotado en batalla.') {
-        if (player.invulnTimer > 0 || gameState !== 'PLAYING') return;
+      function damagePlayer(amount, sourceX, causeText = 'Has sido derrotado en batalla.', upwardBoost = -240) {
+        if (player.invulnTimer > 0 || gameState !== 'PLAYING' || bossCutscene) return;
 
         player.hp = Math.max(0, player.hp - amount);
         player.invulnTimer = 1.05;
@@ -1313,7 +1269,7 @@
         const knockDir = player.x + player.w / 2 < sourceX ? -1 : 1;
         if (!player.onVine && !player.inQuicksand) {
           player.vx = knockDir * 195;
-          player.vy = -240;
+          player.vy = upwardBoost;
           player.onGround = false;
         }
 
@@ -1326,14 +1282,12 @@
       }
 
       function paralyzePlayer(duration = 2.0) {
-        if (player.invulnTimer > 0 || gameState !== 'PLAYING') return;
-
+        if (player.invulnTimer > 0 || gameState !== 'PLAYING' || bossCutscene) return;
         player.paralyzedTimer = duration;
         player.vx = 0;
         if (player.onVine) detachFromVine(0.35);
         screenShake = 6;
         sound.damage();
-
         emitParticles(player.x + player.w / 2, player.y + player.h / 2, '#fde047', 16, 170, 4, 240);
         emitFloatingText(player.x + player.w / 2, player.y - 14, '¡PARALIZADO!', '#fde047');
       }
@@ -1345,8 +1299,21 @@
         document.getElementById('touch-controls').classList.remove('visible');
         document.getElementById('gameOverCause').textContent = reason;
         overlayReadyAt = performance.now() + 900;
-        document.getElementById('btnRetryStart').classList.toggle('hidden', !checkpointReached);
-        document.getElementById('btnRetry').textContent = checkpointReached ? 'CONTINUAR (PUNTO DE CONTROL)' : 'REINTENTAR';
+
+        const btnRetry = document.getElementById('btnRetry');
+        const btnRetryStart = document.getElementById('btnRetryStart');
+        const tipEl = document.getElementById('gameOverTip');
+
+        if (currentLevel === 2) {
+          btnRetry.textContent = 'REINTENTAR NIVEL 2';
+          btnRetryStart.classList.remove('hidden');
+          tipEl.textContent = 'Evita los ríos de lava, vigila la caída de meteoritos desde el cielo y derrota a los cangrejos de lava para recuperar vida con sus palitos.';
+        } else {
+          btnRetryStart.classList.toggle('hidden', !checkpointReached);
+          btnRetry.textContent = checkpointReached ? 'CONTINUAR (PUNTO DE CONTROL)' : 'REINTENTAR';
+          tipEl.textContent = 'Usa el salto simple para esquivar ráfagas sonoras, el doble salto para superar rayos eléctricos y los champiñones para alcanzar copas altas con hierbas curativas.';
+        }
+
         document.getElementById('gameOverScreen').classList.remove('hidden');
       }
 
@@ -1383,37 +1350,123 @@
         };
       }
 
-      function resolveTreeCollisionsX() {
-        for (const t of trees) {
-          if (aabb(player, t)) {
-            if (player.vx > 0) {
-              player.x = t.x - player.w;
-            } else if (player.vx < 0) {
-              player.x = t.x + t.w;
-            }
-            player.vx = 0;
-          }
-        }
+      // =========================================================================
+      // CINEMÁTICA DEL RUBTÓCULUS AL DERROTAR AL JEFE MALO
+      // =========================================================================
+      function startBossDefeatCutscene() {
+        projectiles = [];
+        player.invulnTimer = 0;
+        player.paralyzedTimer = 0;
+        player.vx = 0;
+        player.vy = 0;
+        if (player.onVine) detachFromVine(0.35);
+        if (player.y + player.h > GROUND_Y) player.y = GROUND_Y - player.h;
+
+        const bossCenterX = boss.x + boss.w / 2;
+        const bossCenterY = boss.y + 36;
+        boss.dir = (player.x + player.w / 2) >= bossCenterX ? 1 : -1;
+        player.facing = boss.dir === 1 ? -1 : 1;
+
+        const portalX = clamp((player.x + player.w / 2 + bossCenterX) * 0.5 + boss.dir * 35, 4560, 5200);
+        const portalY = GROUND_Y - 125;
+
+        bossCutscene = {
+          phase: 'dialog', // 'dialog' -> 'throw_orb' -> 'absorb'
+          timer: 5.2,
+          dialogLockTimer: 1.0,
+          orbX: bossCenterX,
+          orbY: bossCenterY,
+          orbStartX: bossCenterX,
+          orbStartY: bossCenterY,
+          portalX,
+          portalY,
+          orbAngle: 0,
+          portalRadius: 0,
+          playerStartX: player.x,
+          playerStartY: player.y
+        };
       }
 
-      function resolveTreeCollisionsY() {
-        for (const t of trees) {
-          if (aabb(player, t)) {
-            if (player.vy > 0) {
-              player.y = t.y - player.h;
-              player.vy = 0;
-              player.onGround = true;
-              player.jumpsUsed = 0;
-            } else if (player.vy < 0) {
-              player.y = t.y + t.h;
-              player.vy = 0;
-            }
+      function updateBossCutscene(dt) {
+        const cs = bossCutscene;
+        cs.orbAngle += dt * 5.2;
+        player.invulnTimer = 0;
+
+        if (cs.phase === 'dialog') {
+          cs.timer -= dt;
+          if (cs.dialogLockTimer > 0) cs.dialogLockTimer -= dt;
+          const canSkipDialog = cs.dialogLockTimer <= 0 && (input.jumpPressed || input.attackPressed);
+          if (cs.timer <= 0 || canSkipDialog) {
+            cs.phase = 'throw_orb';
+            cs.timer = 0.85;
+            sound.portal();
+            emitParticles(cs.orbStartX, cs.orbStartY, '#f43f5e', 20, 190, 4.5, 120);
+          }
+        } else if (cs.phase === 'throw_orb') {
+          cs.timer -= dt;
+          const t = clamp(1 - cs.timer / 0.85, 0, 1);
+          const ease = 1 - Math.pow(1 - t, 3);
+          cs.orbX = cs.orbStartX + (cs.portalX - cs.orbStartX) * ease;
+          cs.orbY = cs.orbStartY + (cs.portalY - cs.orbStartY) * ease - Math.sin(t * Math.PI) * 75;
+          cs.portalRadius = ease * 78;
+
+          if (Math.random() < 0.65) {
+            emitParticles(cs.orbX, cs.orbY, '#fb7185', 2, 95, 3.5, 0);
+          }
+
+          if (cs.timer <= 0) {
+            cs.phase = 'absorb';
+            cs.timer = 1.85;
+            cs.playerStartX = player.x;
+            cs.playerStartY = player.y;
+            sound.portal();
+          }
+        } else if (cs.phase === 'absorb') {
+          cs.timer -= dt;
+          const t = clamp(1 - cs.timer / 1.85, 0, 1);
+          const easeIn = t * t;
+
+          const startCenterX = cs.playerStartX + player.w / 2;
+          const startCenterY = cs.playerStartY + player.h / 2;
+          const baseCenterX = startCenterX + (cs.portalX - startCenterX) * easeIn;
+          const baseCenterY = startCenterY + (cs.portalY - startCenterY) * easeIn - Math.sin(t * Math.PI) * 34;
+
+          const swirlRadius = (1 - t) * Math.sin(t * Math.PI) * 32;
+          const swirlAng = t * Math.PI * 5;
+          const curCenterX = baseCenterX + Math.cos(swirlAng) * swirlRadius;
+          const curCenterY = baseCenterY + Math.sin(swirlAng) * swirlRadius;
+
+          player.x = curCenterX - player.w / 2;
+          player.y = curCenterY - player.h / 2;
+          player.cutsceneScale = Math.max(0.04, 1 - easeIn * 0.96);
+          player.cutsceneAngle = t * Math.PI * 6;
+          cs.portalRadius = 78 + Math.sin(t * Math.PI * 4) * 8;
+
+          if (Math.random() < 0.85) {
+            emitParticles(curCenterX, curCenterY, '#c084fc', 2, 110, 3.5, 0);
+          }
+
+          if (cs.timer <= 0) {
+            const remainingHp = player.hp;
+            buildLevel2(remainingHp);
           }
         }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.vy += pt.gravity * dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        input.jumpPressed = false;
+        input.attackPressed = false;
       }
 
       // =========================================================================
-      // 7. ACTUALIZACIÓN DE LÓGICA POR FOTOGRAMA (60 FPS)
+      // ACTUALIZACIÓN PRINCIPAL POR FOTOGRAMA
       // =========================================================================
       function update(dt) {
         if (gameState !== 'PLAYING') {
@@ -1425,7 +1478,13 @@
         levelTime += dt;
         if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
 
-        // Temporizadores del protagonista
+        if (bossCutscene) {
+          updateBossCutscene(dt);
+          return;
+        }
+
+        if (level2IntroTimer > 0) level2IntroTimer = Math.max(0, level2IntroTimer - dt);
+
         if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
         if (player.paralyzedTimer > 0) player.paralyzedTimer = Math.max(0, player.paralyzedTimer - dt);
         if (player.vineCooldown > 0) player.vineCooldown = Math.max(0, player.vineCooldown - dt);
@@ -1438,19 +1497,22 @@
         }
 
         const isParalyzed = player.paralyzedTimer > 0;
+        const activeLevelWidth = currentLevel === 1 ? LEVEL_WIDTH : LEVEL2_WIDTH;
 
-        // Comprobar si está sobre un lago profundo
+        // Comprobar lago profundo (solo Nivel 1)
         let currentLake = null;
-        for (const lake of lakes) {
-          if (player.x + player.w * 0.65 > lake.x && player.x + player.w * 0.35 < lake.x + lake.w) {
-            currentLake = lake;
-            break;
+        if (currentLevel === 1) {
+          for (const lake of lakes) {
+            if (player.x + player.w * 0.65 > lake.x && player.x + player.w * 0.35 < lake.x + lake.w) {
+              currentLake = lake;
+              break;
+            }
           }
         }
 
-        // Comprobar si pisa arenas movedizas
+        // Comprobar arenas movedizas (solo Nivel 1)
         let currentSand = null;
-        if (!currentLake && player.y + player.h >= GROUND_Y - 2) {
+        if (currentLevel === 1 && !currentLake && player.y + player.h >= GROUND_Y - 2) {
           for (const qs of quicksands) {
             if (player.x + player.w * 0.65 > qs.x && player.x + player.w * 0.35 < qs.x + qs.w) {
               currentSand = qs;
@@ -1459,17 +1521,18 @@
           }
         }
 
-        // Comprobar contacto con enredaderas
+        // Comprobar enredaderas (solo Nivel 1)
         let touchingVine = null;
-        for (const v of vines) {
-          const vineBox = { x: v.x - 16, y: v.topY, w: 32, h: v.bottomY - v.topY };
-          if (aabb(player, vineBox)) {
-            touchingVine = v;
-            break;
+        if (currentLevel === 1) {
+          for (const v of vines) {
+            const vineBox = { x: v.x - 16, y: v.topY, w: 32, h: v.bottomY - v.topY };
+            if (aabb(player, vineBox)) {
+              touchingVine = v;
+              break;
+            }
           }
         }
 
-        // Engancharse a enredadera si vineCooldown <= 0 y el jugador lo desea
         if (!player.onVine && touchingVine && player.vineCooldown <= 0 && !isParalyzed && !player.inQuicksand) {
           const movingIntoVineAir =
             !player.onGround &&
@@ -1482,15 +1545,13 @@
             player.jumpsUsed = 0;
             player.vx = 0;
             player.vy = 0;
-            if (input.climbUp) {
-              input.jumpPressed = false;
-            }
+            if (input.climbUp) input.jumpPressed = false;
           }
         }
 
-        // -----------------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // MOVIMIENTO DEL PROTAGONISTA
-        // -----------------------------------------------------------------------
+        // ---------------------------------------------------------------------
         if (player.onVine && player.activeVine) {
           const v = player.activeVine;
           player.inWater = false;
@@ -1500,22 +1561,14 @@
           if (isParalyzed) {
             detachFromVine(0.35);
           } else if (input.jumpPressed) {
-            // Salto inmediato y limpio desde la enredadera sin atascos
             jumpFromVine();
           } else {
-            // Movimiento vertical trepando y lateral controlado para poder salir hacia los lados
             let moveX = 0;
-            if (input.left) {
-              moveX = -PLAYER_SPEED * 0.72;
-              player.facing = -1;
-            } else if (input.right) {
-              moveX = PLAYER_SPEED * 0.72;
-              player.facing = 1;
-            }
+            if (input.left) { moveX = -PLAYER_SPEED * 0.72; player.facing = -1; }
+            else if (input.right) { moveX = PLAYER_SPEED * 0.72; player.facing = 1; }
 
             player.x += moveX * dt;
             if (moveX === 0) {
-              // Centrado suave en la liana mientras trepa recto
               const targetX = v.x - player.w / 2;
               player.x += (targetX - player.x) * Math.min(1, dt * 14);
             }
@@ -1523,7 +1576,6 @@
             if (input.climbUp) {
               player.y -= CLIMB_SPEED * dt;
               player.walkAnim += dt * 11;
-              // Si llega al extremo superior (sobresale 36px sobre la copa), impulso automático y suelta
               if (player.y <= v.topY) {
                 player.y = v.topY;
                 detachFromVine(0.35);
@@ -1542,18 +1594,14 @@
               }
             }
 
-            // Si sale lateralmente del ancho de la enredadera o por debajo, se suelta suavemente
             const stillNearVine =
               Math.abs(player.x + player.w / 2 - v.x) <= 22 &&
               player.y + player.h >= v.topY &&
               player.y <= v.bottomY;
 
-            if (!stillNearVine && player.onVine) {
-              detachFromVine(0.28);
-            }
+            if (!stillNearVine && player.onVine) detachFromVine(0.28);
           }
         } else {
-          // Movimiento estándar, agua o arenas movedizas
           player.inWater = false;
           player.inQuicksand = false;
 
@@ -1561,10 +1609,12 @@
             player.vx *= 0.85;
             player.vy += GRAVITY * dt;
             player.x += player.vx * dt;
-            resolveTreeCollisionsX();
+            resolveSolidObstacleCollisionsX();
+            resolveEnemyCollisionsX();
             player.y += player.vy * dt;
             player.onGround = false;
-            resolveTreeCollisionsY();
+            resolveSolidObstacleCollisionsY();
+            resolveEnemyCollisionsY();
 
             if (!currentLake && player.y + player.h >= GROUND_Y) {
               player.y = GROUND_Y - player.h;
@@ -1573,7 +1623,6 @@
               player.jumpsUsed = 0;
             }
           } else if (currentSand && player.vy >= 0 && player.y + player.h >= GROUND_Y - 1) {
-            // Mecánica de Arenas Movedizas: hundimiento progresivo y escape pulsando SALTAR
             player.inQuicksand = true;
             player.onGround = true;
             player.jumpsUsed = 0;
@@ -1581,27 +1630,20 @@
             player.submergedTime = 0;
 
             let moveX = 0;
-            if (input.left) {
-              moveX = -PLAYER_SPEED * 0.36;
-              player.facing = -1;
-            } else if (input.right) {
-              moveX = PLAYER_SPEED * 0.36;
-              player.facing = 1;
-            }
+            if (input.left) { moveX = -PLAYER_SPEED * 0.36; player.facing = -1; }
+            else if (input.right) { moveX = PLAYER_SPEED * 0.36; player.facing = 1; }
             player.x += moveX * dt;
-            resolveTreeCollisionsX();
+            resolveSolidObstacleCollisionsX();
+            resolveEnemyCollisionsX();
 
-            // Hundimiento lento
             player.sinkDepth += 26 * dt;
 
-            // Escape pulsando SALTAR repetidamente
             if (input.jumpPressed) {
               sound.quicksand();
               emitParticles(player.x + player.w / 2, GROUND_Y, '#eab308', 8, 120, 3.5, 350);
               if (player.sinkDepth > 10) {
                 player.sinkDepth = Math.max(0, player.sinkDepth - 24);
               } else {
-                // ¡Logra impulsarse fuera de la arena!
                 player.sinkDepth = 0;
                 player.inQuicksand = false;
                 player.vy = -JUMP_VEL * 0.92;
@@ -1618,13 +1660,10 @@
               return;
             }
           } else {
-            // Movimiento normal o dentro de un lago profundo
             player.sinkDepth = 0;
-
             const inLakeWater = currentLake && player.y + player.h > GROUND_Y + 4;
             player.inWater = !!inLakeWater;
 
-            // Velocidad horizontal
             const maxSpd = player.inWater ? PLAYER_SPEED * 0.45 : PLAYER_SPEED;
             if (input.left) {
               player.vx = -maxSpd;
@@ -1638,7 +1677,6 @@
               player.vx = 0;
             }
 
-            // Salto y Doble Salto
             if (player.onGround) player.coyote = 0.1;
             else player.coyote = Math.max(0, player.coyote - dt);
             player.jumpBuffer = input.jumpPressed ? 0.1 : Math.max(0, player.jumpBuffer - dt);
@@ -1646,7 +1684,6 @@
             if (player.jumpBuffer > 0) {
               if (player.inWater) {
                 player.jumpBuffer = 0;
-                // Brazada débil en agua profunda (no evita hundirse si cayó hondo)
                 player.vy = -170;
                 sound.jump();
                 emitParticles(player.x + player.w / 2, player.y + 8, '#bae6fd', 6, 90, 3, 120);
@@ -1657,33 +1694,29 @@
                 player.onGround = false;
                 player.jumpsUsed = 1;
                 sound.jump();
-                emitParticles(player.x + player.w / 2, player.y + player.h, '#dcfce7', 9, 130, 3.5, 320);
+                emitParticles(player.x + player.w / 2, player.y + player.h, currentLevel === 1 ? '#dcfce7' : '#e9d5ff', 9, 130, 3.5, 320);
               } else if (input.jumpPressed && player.jumpsUsed < 2) {
                 player.jumpBuffer = 0;
                 player.vy = -DOUBLE_JUMP_VEL;
                 player.jumpsUsed = 2;
                 sound.doubleJump();
-                emitParticles(player.x + player.w / 2, player.y + player.h, '#7dd3fc', 14, 170, 4, 220);
+                emitParticles(player.x + player.w / 2, player.y + player.h, currentLevel === 1 ? '#7dd3fc' : '#f472b6', 14, 170, 4, 220);
               }
             }
 
-            // Gravedad (reducida dentro del agua profunda)
             const currentGravity = player.inWater ? 360 : GRAVITY;
             player.vy += currentGravity * dt;
-            if (player.inWater && player.vy > 110) {
-              player.vy = 110;
-            }
+            if (player.inWater && player.vy > 110) player.vy = 110;
 
-            // Integración X y colisiones AABB con árboles
             player.x += player.vx * dt;
-            resolveTreeCollisionsX();
+            resolveSolidObstacleCollisionsX();
+            resolveEnemyCollisionsX();
 
-            // Integración Y y colisiones AABB con árboles
             player.y += player.vy * dt;
             player.onGround = false;
-            resolveTreeCollisionsY();
+            resolveSolidObstacleCollisionsY();
+            resolveEnemyCollisionsY();
 
-            // Suelo o lago profundo
             if (!currentLake) {
               player.submergedTime = 0;
               if (player.y + player.h >= GROUND_Y) {
@@ -1693,7 +1726,6 @@
                 player.jumpsUsed = 0;
               }
             } else {
-              // Dentro del área horizontal de un lago
               if (player.y + player.h > GROUND_Y + 4) {
                 player.inWater = true;
                 player.submergedTime += dt;
@@ -1709,25 +1741,25 @@
           }
         }
 
-        // Punto de control justo antes de la arena del Jefe Malo
-        if (!checkpointReached && player.x >= 4440) {
-          checkpointReached = true;
-          checkpointTime = levelTime;
-          sound.heal();
-          emitFloatingText(player.x + player.w / 2, player.y - 18, '¡PUNTO DE CONTROL!', '#a7f3d0');
+        // Límites horizontales del mundo
+        if (currentLevel === 1) {
+          if (!checkpointReached && player.x >= 4440) {
+            checkpointReached = true;
+            checkpointTime = levelTime;
+            sound.heal();
+            emitFloatingText(player.x + player.w / 2, player.y - 18, '¡PUNTO DE CONTROL!', '#a7f3d0');
+          }
+          if (player.x >= 4460 && !camera.arenaLocked && boss && boss.alive) {
+            camera.arenaLocked = true;
+          }
         }
-
-        // Límites del mundo y de la arena del Jefe Malo
-        if (player.x >= 4460 && !camera.arenaLocked && boss && boss.alive) {
-          camera.arenaLocked = true;
-        }
-        const leftBound = camera.arenaLocked ? 4450 : 12;
-        const rightBound = LEVEL_WIDTH - player.w - 16;
+        const leftBound = (currentLevel === 1 && camera.arenaLocked) ? 4450 : 12;
+        const rightBound = activeLevelWidth - player.w - 16;
         player.x = clamp(player.x, leftBound, rightBound);
 
-        // -----------------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // ATAQUE CON ESPADA
-        // -----------------------------------------------------------------------
+        // ---------------------------------------------------------------------
         if (input.attackPressed && !isParalyzed && player.attackCooldown <= 0) {
           player.attackTimer = 0.22;
           player.attackCooldown = 0.30;
@@ -1738,330 +1770,434 @@
         if (player.attackTimer > 0) {
           const swordBox = getSwordHitbox();
 
-          // Golpear enemigos normales (mueren de 1 golpe certero)
-          for (const en of enemies) {
-            if (!en.alive || player.attackHitIds.has(en.id)) continue;
-            if (aabb(swordBox, en)) {
-              en.alive = false;
-              player.attackHitIds.add(en.id);
-              enemiesDefeated++;
-              screenShake = 5;
-              sound.enemyDefeat();
-              emitParticles(en.x + en.w / 2, en.y + en.h / 2, '#fde047', 18, 220, 4.5, 360);
-              emitFloatingText(en.x + en.w / 2, en.y - 8, '¡DERROTADO!', '#fde047');
-            }
-          }
-
-          // Golpear al Jefe Malo (10 puntos de resistencia)
-          if (boss && boss.alive && boss.invulnTimer <= 0 && !player.attackHitIds.has(boss.id)) {
-            if (aabb(swordBox, boss)) {
-              boss.hp = Math.max(0, boss.hp - 1);
-              boss.invulnTimer = 0.45;
-              player.attackHitIds.add(boss.id);
-              screenShake = 9;
-              sound.enemyDefeat();
-              emitParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#f97316', 24, 260, 5, 340);
-              emitFloatingText(boss.x + boss.w / 2, boss.y - 16, `-1 (${boss.hp}/${boss.maxHp})`, '#fbbf24');
-
-              if (boss.hp <= 0) {
-                boss.alive = false;
+          if (currentLevel === 1) {
+            for (const en of enemies) {
+              if (!en.alive || player.attackHitIds.has(en.id)) continue;
+              if (aabb(swordBox, en)) {
+                en.alive = false;
+                player.attackHitIds.add(en.id);
                 enemiesDefeated++;
-                emitParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#fde047', 45, 320, 6, 260);
-                triggerVictory();
-                return;
+                screenShake = 5;
+                sound.enemyDefeat();
+                emitParticles(en.x + en.w / 2, en.y + en.h / 2, '#fde047', 18, 220, 4.5, 360);
+                emitFloatingText(en.x + en.w / 2, en.y - 8, '¡DERROTADO!', '#fde047');
               }
             }
-          }
-        }
 
-        // -----------------------------------------------------------------------
-        // CHAMPIÑONES SALTARINES (IMPULSO 4X ALTURA DE SALTO NORMAL)
-        // -----------------------------------------------------------------------
-        for (const m of mushrooms) {
-          if (m.bounceAnim > 0) m.bounceAnim = Math.max(0, m.bounceAnim - dt * 4);
-          if (aabb(player, m) && player.vy >= -80) {
-            player.y = m.y - player.h;
-            player.vy = -MUSHROOM_VEL; // 2 * JUMP_VEL = 4x altura de salto normal
-            player.onGround = false;
-            player.jumpsUsed = 1;
-            if (player.onVine) detachFromVine(0.35);
-            m.bounceAnim = 1;
-            sound.mushroom();
-            emitParticles(m.x + m.w / 2, m.y, '#fca5a5', 16, 210, 4.5, 300);
-            emitFloatingText(m.x + m.w / 2, m.y - 12, '¡SALTO 4X!', '#fca5a5');
-          }
-        }
+            if (boss && boss.alive && boss.invulnTimer <= 0 && !player.attackHitIds.has(boss.id)) {
+              if (aabb(swordBox, boss)) {
+                boss.hp = Math.max(0, boss.hp - 1);
+                boss.invulnTimer = 0.45;
+                boss.stunTimer = 0.34;
+                player.attackHitIds.add(boss.id);
+                screenShake = 9;
+                sound.enemyDefeat();
+                emitParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#f97316', 24, 260, 5, 340);
+                emitFloatingText(boss.x + boss.w / 2, boss.y - 16, `-1 (${boss.hp}/${boss.maxHp})`, '#fbbf24');
 
-        // -----------------------------------------------------------------------
-        // HIERBAS MEDICINALES (+10% VIDA)
-        // -----------------------------------------------------------------------
-        for (const h of herbs) {
-          h.bob += dt * 3.2;
-          if (!h.collected && aabb(player, h)) {
-            h.collected = true;
-            const prevHp = player.hp;
-            player.hp = Math.min(player.maxHp, player.hp + 10);
-            const gained = Math.round(player.hp - prevHp);
-            sound.heal();
-            emitParticles(h.x + h.w / 2, h.y + h.h / 2, '#4ade80', 18, 170, 4.5, 160);
-            emitFloatingText(h.x + h.w / 2, h.y - 10, gained > 0 ? `+${gained}% VIDA` : 'VIDA AL 100%', '#4ade80');
-          }
-        }
-
-        // -----------------------------------------------------------------------
-        // ACTUALIZACIÓN DE ENEMIGOS NORMALES
-        // -----------------------------------------------------------------------
-        const playerCenterX = player.x + player.w / 2;
-        const playerCenterY = player.y + player.h / 2;
-
-        for (const en of enemies) {
-          if (!en.alive) continue;
-
-          if (en.type === 'ghost') {
-            // Patrulla ida y vuelta en su tramo
-            en.x += en.dir * en.speed * dt;
-            if (en.x <= en.minX) {
-              en.x = en.minX;
-              en.dir = 1;
-            } else if (en.x + en.w >= en.maxX) {
-              en.x = en.maxX - en.w;
-              en.dir = -1;
+                if (boss.hp <= 0) {
+                  boss.alive = false;
+                  enemiesDefeated++;
+                  emitParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#fde047', 40, 300, 6, 260);
+                  startBossDefeatCutscene();
+                  return;
+                }
+              }
             }
+          } else {
+            // Nivel 2: derrotar cangrejos de lava genera palitos de cangrejo curativos (+20% VIDA)
+            for (const crab of lavaCrabs) {
+              if (!crab.alive || player.attackHitIds.has(crab.id)) continue;
+              if (aabb(swordBox, crab)) {
+                crab.alive = false;
+                player.attackHitIds.add(crab.id);
+                enemiesDefeated++;
+                screenShake = 5;
+                sound.enemyDefeat();
+                emitParticles(crab.x + crab.w / 2, crab.y + crab.h / 2, '#fb923c', 18, 220, 4.5, 360);
+                emitFloatingText(crab.x + crab.w / 2, crab.y - 10, '¡CANGREJO DERROTADO!', '#fde047');
 
-            if (en.screamAnim > 0) en.screamAnim = Math.max(0, en.screamAnim - dt * 2.5);
-            en.cooldown -= dt;
-
-            const distX = playerCenterX - (en.x + en.w / 2);
-            const distY = Math.abs(playerCenterY - (en.y + en.h / 2));
-
-            if (Math.abs(distX) < 390 && distY < 160 && en.cooldown <= 0) {
-              en.dir = distX >= 0 ? 1 : -1;
-              en.cooldown = 2.6;
-              en.screamAnim = 1;
-              sound.scream();
-              // Ráfaga sonora a ras de suelo (esquivable con salto simple)
-              projectiles.push({
-                type: 'sonic',
-                x: en.dir === 1 ? en.x + en.w : en.x - 28,
-                y: GROUND_Y - 34,
-                w: 28,
-                h: 32,
-                vx: en.dir * 290,
-                life: 1.8
-              });
-            }
-
-            // Daño por contacto con el cuerpo del fantasma (10%)
-            if (aabb(player, en)) {
-              damagePlayer(10, en.x + en.w / 2, 'Un fantasma espectral ha drenado tu energía.');
-            }
-          } else if (en.type === 'wizard') {
-            // Completamente estático
-            const distX = playerCenterX - (en.x + en.w / 2);
-            en.dir = distX >= 0 ? 1 : -1;
-
-            if (en.chargeTimer > 0) {
-              en.chargeTimer -= dt;
-              if (en.chargeTimer <= 0) {
-                sound.lightning();
-                // Rayo eléctrico alto/ancho: exige DOBLE SALTO para esquivarlo
-                projectiles.push({
-                  type: 'lightning',
-                  x: en.dir === 1 ? en.x + en.w : en.x - 42,
-                  y: GROUND_Y - 142,
-                  w: 42,
-                  h: 138,
-                  vx: en.dir * 340,
-                  life: 1.6
+                crabSticks.push({
+                  x: crab.x + crab.w / 2 - 14,
+                  y: crab.y + crab.h - 24,
+                  w: 28,
+                  h: 18,
+                  vy: -240,
+                  bob: 0,
+                  collected: false
                 });
               }
-            } else {
-              en.cooldown -= dt;
-              if (Math.abs(distX) < 460 && en.cooldown <= 0) {
-                en.chargeTimer = 0.55;
-                en.cooldown = 2.8;
-              }
-            }
-
-            if (aabb(player, en)) {
-              damagePlayer(10, en.x + en.w / 2, 'La descarga del brujo eléctrico te ha fulminado.');
-            }
-          } else if (en.type === 'invisible') {
-            // Persigue activamente al jugador pero NO puede saltar ni subir árboles
-            const distX = playerCenterX - (en.x + en.w / 2);
-            const playerOnGroundLevel = player.y + player.h >= GROUND_Y - 18;
-
-            if (Math.abs(distX) < 420 && playerOnGroundLevel) {
-              en.dir = distX >= 0 ? 1 : -1;
-              en.x += en.dir * en.speed * dt;
-              en.walkPhase += dt * 13;
-            } else {
-              // Patrulla corta en el suelo si el jugador subió a un árbol
-              en.x += en.dir * (en.speed * 0.45) * dt;
-              en.walkPhase += dt * 7;
-              if (en.x <= en.minX) {
-                en.x = en.minX;
-                en.dir = 1;
-              } else if (en.x + en.w >= en.maxX) {
-                en.x = en.maxX - en.w;
-                en.dir = -1;
-              }
-            }
-
-            // Bloqueado por árboles, lagos y arenas (no salta ni trepa)
-            for (const t of trees) {
-              if (aabb(en, t)) {
-                if (en.dir > 0) {
-                  en.x = t.x - en.w;
-                  en.dir = -1;
-                } else {
-                  en.x = t.x + t.w;
-                  en.dir = 1;
-                }
-              }
-            }
-            for (const lake of lakes) {
-              if (en.x + en.w > lake.x && en.x < lake.x + lake.w) {
-                if (en.dir > 0) {
-                  en.x = lake.x - en.w;
-                  en.dir = -1;
-                } else {
-                  en.x = lake.x + lake.w;
-                  en.dir = 1;
-                }
-              }
-            }
-
-            if (en.slashTimer > 0) en.slashTimer = Math.max(0, en.slashTimer - dt * 3);
-
-            if (aabb(player, en)) {
-              en.slashTimer = 1;
-              damagePlayer(10, en.x + en.w / 2, 'El asesino invisible te ha sorprendido con su espada.');
             }
           }
         }
 
-        // -----------------------------------------------------------------------
-        // ACTUALIZACIÓN DEL JEFE MALO (ARENA FINAL x = 4500 a 5300)
-        // -----------------------------------------------------------------------
-        if (boss && boss.alive) {
-          if (boss.invulnTimer > 0) boss.invulnTimer = Math.max(0, boss.invulnTimer - dt);
-          const distToBoss = playerCenterX - (boss.x + boss.w / 2);
+        // ---------------------------------------------------------------------
+        // LÓGICA ESPECÍFICA DEL NIVEL 1
+        // ---------------------------------------------------------------------
+        if (currentLevel === 1) {
+          for (const m of mushrooms) {
+            if (m.bounceAnim > 0) m.bounceAnim = Math.max(0, m.bounceAnim - dt * 4);
+            if (aabb(player, m) && player.vy >= -80) {
+              player.y = m.y - player.h;
+              player.vy = -MUSHROOM_VEL;
+              player.onGround = false;
+              player.jumpsUsed = 1;
+              if (player.onVine) detachFromVine(0.35);
+              m.bounceAnim = 1;
+              sound.mushroom();
+              emitParticles(m.x + m.w / 2, m.y, '#fca5a5', 16, 210, 4.5, 300);
+              emitFloatingText(m.x + m.w / 2, m.y - 12, '¡SALTO 4X!', '#fca5a5');
+            }
+          }
 
-          if (Math.abs(distToBoss) < 760 || camera.arenaLocked) {
-            if (boss.state === 'chase') {
-              boss.dir = distToBoss >= 0 ? 1 : -1;
-              boss.x += boss.dir * boss.speed * dt;
-              boss.walkPhase += dt * 9;
+          for (const h of herbs) {
+            h.bob += dt * 3.2;
+            if (!h.collected && aabb(player, h)) {
+              h.collected = true;
+              const prevHp = player.hp;
+              player.hp = Math.min(player.maxHp, player.hp + 10);
+              const gained = Math.round(player.hp - prevHp);
+              sound.heal();
+              emitParticles(h.x + h.w / 2, h.y + h.h / 2, '#4ade80', 18, 170, 4.5, 160);
+              emitFloatingText(h.x + h.w / 2, h.y - 10, gained > 0 ? `+${gained}% VIDA` : 'VIDA AL 100%', '#4ade80');
+            }
+          }
 
-              // Mantener dentro de la arena (entre los árboles laterales)
-              boss.x = clamp(boss.x, 4625, 5130);
+          const playerCenterX = player.x + player.w / 2;
+          const playerCenterY = player.y + player.h / 2;
 
-              boss.actionTimer -= dt;
-              if (boss.actionTimer <= 0) {
-                const roll = Math.random();
-                if (Math.abs(distToBoss) < 135 && roll < 0.35) {
-                  boss.state = 'slash';
-                  boss.stateTimer = 0.42;
-                  boss.actionTimer = 1.45;
-                  sound.sword();
-                } else if (roll < 0.68) {
-                  // Preparar ráfaga sonora paralizante a ras de suelo
-                  boss.state = 'windup_scream';
-                  boss.stateTimer = 0.45;
-                  boss.actionTimer = 1.85;
-                } else {
-                  // Preparar rayo eléctrico alto (requiere doble salto)
-                  boss.state = 'windup_lightning';
-                  boss.stateTimer = 0.6;
-                  boss.actionTimer = 2.05;
-                }
+          for (const en of enemies) {
+            if (!en.alive) continue;
+
+            if (en.type === 'ghost') {
+              en.x += en.dir * en.speed * dt;
+              if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+              else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+
+              if (aabb(player, en)) {
+                separateMovingEnemyFromPlayer(en, en.minX, en.maxX - en.w);
+                damagePlayer(10, en.x + en.w / 2, 'Un fantasma espectral ha drenado tu energía.');
               }
-            } else if (boss.state === 'slash') {
-              boss.stateTimer -= dt;
-              boss.x += boss.dir * (boss.speed * 1.35) * dt;
-              boss.x = clamp(boss.x, 4625, 5130);
-              if (boss.stateTimer <= 0) {
-                boss.state = 'chase';
-              }
-            } else if (boss.state === 'windup_scream') {
-              boss.dir = distToBoss >= 0 ? 1 : -1;
-              boss.stateTimer -= dt;
-              if (boss.stateTimer <= 0) {
+
+              if (en.screamAnim > 0) en.screamAnim = Math.max(0, en.screamAnim - dt * 2.5);
+              en.cooldown -= dt;
+
+              const distX = playerCenterX - (en.x + en.w / 2);
+              const distY = Math.abs(playerCenterY - (en.y + en.h / 2));
+
+              if (Math.abs(distX) < 390 && distY < 160 && en.cooldown <= 0) {
+                en.dir = distX >= 0 ? 1 : -1;
+                en.cooldown = 2.6;
+                en.screamAnim = 1;
                 sound.scream();
-                screenShake = 6;
                 projectiles.push({
                   type: 'sonic',
-                  x: boss.dir === 1 ? boss.x + boss.w : boss.x - 34,
-                  y: GROUND_Y - 36,
-                  w: 34,
-                  h: 34,
-                  vx: boss.dir * 330,
-                  life: 2.3
+                  x: en.dir === 1 ? en.x + en.w : en.x - 28,
+                  y: GROUND_Y - 34,
+                  w: 28,
+                  h: 32,
+                  vx: en.dir * 290,
+                  life: 1.8
                 });
-                boss.state = 'chase';
               }
-            } else if (boss.state === 'windup_lightning') {
-              boss.dir = distToBoss >= 0 ? 1 : -1;
-              boss.stateTimer -= dt;
-              if (boss.stateTimer <= 0) {
-                sound.lightning();
-                screenShake = 7;
-                projectiles.push({
-                  type: 'lightning',
-                  x: boss.dir === 1 ? boss.x + boss.w : boss.x - 48,
-                  y: GROUND_Y - 144,
-                  w: 48,
-                  h: 140,
-                  vx: boss.dir * 365,
-                  life: 2.2
-                });
-                boss.state = 'chase';
+            } else if (en.type === 'wizard') {
+              const distX = playerCenterX - (en.x + en.w / 2);
+              en.dir = distX >= 0 ? 1 : -1;
+
+              if (en.chargeTimer > 0) {
+                en.chargeTimer -= dt;
+                if (en.chargeTimer <= 0) {
+                  sound.lightning();
+                  projectiles.push({
+                    type: 'lightning',
+                    x: en.dir === 1 ? en.x + en.w : en.x - 42,
+                    y: GROUND_Y - 142,
+                    w: 42,
+                    h: 138,
+                    vx: en.dir * 340,
+                    life: 1.6
+                  });
+                }
+              } else {
+                en.cooldown -= dt;
+                if (Math.abs(distX) < 460 && en.cooldown <= 0) {
+                  en.chargeTimer = 0.55;
+                  en.cooldown = 2.8;
+                }
+              }
+
+              if (aabb(player, en)) {
+                resolveEnemyCollisionsX();
+                damagePlayer(10, en.x + en.w / 2, 'La descarga del brujo eléctrico te ha fulminado.');
+              }
+            } else if (en.type === 'invisible') {
+              const distX = playerCenterX - (en.x + en.w / 2);
+              const playerOnGroundLevel = player.y + player.h >= GROUND_Y - 18;
+
+              if (Math.abs(distX) < 420 && playerOnGroundLevel) {
+                en.dir = distX >= 0 ? 1 : -1;
+                en.x += en.dir * en.speed * dt;
+                en.walkPhase += dt * 13;
+              } else {
+                en.x += en.dir * (en.speed * 0.45) * dt;
+                en.walkPhase += dt * 7;
+                if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+                else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+              }
+
+              for (const t of trees) {
+                if (aabb(en, t)) {
+                  if (en.dir > 0) { en.x = t.x - en.w; en.dir = -1; }
+                  else { en.x = t.x + t.w; en.dir = 1; }
+                }
+              }
+              for (const lake of lakes) {
+                if (en.x + en.w > lake.x && en.x < lake.x + lake.w) {
+                  if (en.dir > 0) { en.x = lake.x - en.w; en.dir = -1; }
+                  else { en.x = lake.x + lake.w; en.dir = 1; }
+                }
+              }
+
+              if (en.slashTimer > 0) en.slashTimer = Math.max(0, en.slashTimer - dt * 3);
+
+              if (aabb(player, en)) {
+                separateMovingEnemyFromPlayer(en, 12, LEVEL_WIDTH - en.w - 16);
+                en.slashTimer = 1;
+                damagePlayer(10, en.x + en.w / 2, 'El asesino invisible te ha sorprendido con su espada.');
               }
             }
+          }
 
-            // Daño cuerpo a cuerpo del Jefe Malo (10%)
-            if (aabb(player, boss)) {
-              damagePlayer(10, boss.x + boss.w / 2, 'El Jefe Malo te ha aplastado en la batalla final.');
+          // Actualización del Jefe Malo
+          if (boss && boss.alive) {
+            if (boss.invulnTimer > 0) boss.invulnTimer = Math.max(0, boss.invulnTimer - dt);
+            if (boss.stunTimer > 0) boss.stunTimer = Math.max(0, boss.stunTimer - dt);
+
+            const distToBoss = playerCenterX - (boss.x + boss.w / 2);
+
+            if (Math.abs(distToBoss) < 760 || camera.arenaLocked) {
+              if (boss.state === 'chase') {
+                boss.dir = distToBoss >= 0 ? 1 : -1;
+                if (boss.stunTimer <= 0) {
+                  boss.x += boss.dir * boss.speed * dt;
+                  boss.walkPhase += dt * 9;
+                }
+                boss.x = clamp(boss.x, 4625, 5130);
+
+                boss.actionTimer -= dt;
+                if (boss.actionTimer <= 0) {
+                  const roll = Math.random();
+                  if (Math.abs(distToBoss) < 135 && roll < 0.35) {
+                    boss.state = 'slash';
+                    boss.stateTimer = 0.42;
+                    boss.actionTimer = 1.45;
+                    sound.sword();
+                  } else if (roll < 0.68) {
+                    boss.state = 'windup_scream';
+                    boss.stateTimer = 0.45;
+                    boss.actionTimer = 1.85;
+                  } else {
+                    boss.state = 'windup_lightning';
+                    boss.stateTimer = 0.6;
+                    boss.actionTimer = 2.05;
+                  }
+                }
+              } else if (boss.state === 'slash') {
+                boss.stateTimer -= dt;
+                if (boss.stunTimer <= 0) {
+                  boss.x += boss.dir * (boss.speed * 1.35) * dt;
+                }
+                boss.x = clamp(boss.x, 4625, 5130);
+                if (boss.stateTimer <= 0) boss.state = 'chase';
+              } else if (boss.state === 'windup_scream') {
+                boss.dir = distToBoss >= 0 ? 1 : -1;
+                boss.stateTimer -= dt;
+                if (boss.stateTimer <= 0) {
+                  sound.scream();
+                  screenShake = 6;
+                  projectiles.push({
+                    type: 'sonic',
+                    x: boss.dir === 1 ? boss.x + boss.w : boss.x - 34,
+                    y: GROUND_Y - 36,
+                    w: 34,
+                    h: 34,
+                    vx: boss.dir * 330,
+                    life: 2.3
+                  });
+                  boss.state = 'chase';
+                }
+              } else if (boss.state === 'windup_lightning') {
+                boss.dir = distToBoss >= 0 ? 1 : -1;
+                boss.stateTimer -= dt;
+                if (boss.stateTimer <= 0) {
+                  sound.lightning();
+                  screenShake = 7;
+                  projectiles.push({
+                    type: 'lightning',
+                    x: boss.dir === 1 ? boss.x + boss.w : boss.x - 48,
+                    y: GROUND_Y - 144,
+                    w: 48,
+                    h: 140,
+                    vx: boss.dir * 365,
+                    life: 2.2
+                  });
+                  boss.state = 'chase';
+                }
+              }
+
+              // Separación sólida por centros entre Jefe Malo y Protagonista
+              if (aabb(player, boss)) {
+                const pCenterX = player.x + player.w / 2;
+                const bCenterX = boss.x + boss.w / 2;
+                if (pCenterX <= bCenterX) {
+                  player.x = clamp(boss.x - player.w, leftBound, rightBound);
+                  if (player.x + player.w > boss.x) boss.x = player.x + player.w;
+                } else {
+                  player.x = clamp(boss.x + boss.w, leftBound, rightBound);
+                  if (player.x < boss.x + boss.w) boss.x = player.x - boss.w;
+                }
+                resolveSolidObstacleCollisionsX();
+                damagePlayer(10, boss.x + boss.w / 2, 'El Jefe Malo te ha aplastado en la batalla final.');
+              }
+            }
+          }
+
+          // Proyectiles
+          for (let i = projectiles.length - 1; i >= 0; i--) {
+            const p = projectiles[i];
+            p.x += p.vx * dt;
+            p.life -= dt;
+
+            let blocked = false;
+            for (const t of trees) {
+              if (aabb(p, t)) { blocked = true; break; }
+            }
+            if (blocked || p.life <= 0) { projectiles.splice(i, 1); continue; }
+
+            if (aabb(player, p)) {
+              if (p.type === 'sonic') paralyzePlayer(2.0);
+              else if (p.type === 'lightning') damagePlayer(10, p.x + p.w / 2, 'Has sido alcanzado por un rayo eléctrico.');
+              projectiles.splice(i, 1);
             }
           }
         }
 
-        // -----------------------------------------------------------------------
-        // ACTUALIZACIÓN DE PROYECTILES (RÁFAGAS SONORAS Y RAYOS ELÉCTRICOS)
-        // -----------------------------------------------------------------------
-        for (let i = projectiles.length - 1; i >= 0; i--) {
-          const p = projectiles[i];
-          p.x += p.vx * dt;
-          p.life -= dt;
-
-          // Los árboles bloquean proyectiles
-          let blocked = false;
-          for (const t of trees) {
-            if (aabb(p, t)) {
-              blocked = true;
-              break;
+        // ---------------------------------------------------------------------
+        // LÓGICA ESPECÍFICA DEL NIVEL 2 (LA DIMENSIÓN DEL RUBTÓCULUS)
+        // ---------------------------------------------------------------------
+        if (currentLevel === 2) {
+          // Ríos de lava ardiente
+          if (player.y + player.h >= GROUND_Y - 1) {
+            for (const lava of lavaRivers) {
+              if (player.x + player.w * 0.7 > lava.x && player.x + player.w * 0.3 < lava.x + lava.w) {
+                emitParticles(player.x + player.w / 2, GROUND_Y, '#fb923c', 14, 180, 4.5, 320);
+                damagePlayer(15, lava.x + lava.w / 2, 'Has caído en un río de lava ardiente.', -440);
+                if (gameState !== 'PLAYING') return;
+                break;
+              }
             }
           }
 
-          if (blocked || p.life <= 0) {
-            projectiles.splice(i, 1);
-            continue;
+          // Caída periódica de meteoritos ardientes desde el cielo morado
+          meteorSpawnTimer -= dt;
+          if (meteorSpawnTimer <= 0 && player.x < LEVEL2_WIDTH - 480) {
+            meteorSpawnTimer = 2.1 + Math.random() * 1.4;
+            const spawnX = clamp(player.x + 80 + (Math.random() * 440 - 120), 220, LEVEL2_WIDTH - 260);
+            meteors.push({
+              x: spawnX,
+              y: -36,
+              r: 18,
+              vx: -95 - Math.random() * 75,
+              vy: 340 + Math.random() * 90,
+              warnTimer: 0.45
+            });
           }
 
-          if (aabb(player, p)) {
-            if (p.type === 'sonic') {
-              paralyzePlayer(2.0);
-            } else if (p.type === 'lightning') {
-              damagePlayer(10, p.x + p.w / 2, 'Has sido alcanzado por un rayo eléctrico.');
+          for (let i = meteors.length - 1; i >= 0; i--) {
+            const mt = meteors[i];
+            if (mt.warnTimer > 0) {
+              mt.warnTimer -= dt;
+              continue;
             }
-            projectiles.splice(i, 1);
+            mt.x += mt.vx * dt;
+            mt.y += mt.vy * dt;
+
+            if (Math.random() < 0.75) {
+              emitParticles(mt.x, mt.y, '#f97316', 1, 70, 3.5, 40);
+            }
+
+            const meteorBox = { x: mt.x - mt.r * 0.85, y: mt.y - mt.r * 0.85, w: mt.r * 1.7, h: mt.r * 1.7 };
+            if (aabb(player, meteorBox)) {
+              sound.meteor();
+              screenShake = 8;
+              emitParticles(mt.x, mt.y, '#fb923c', 22, 230, 5, 320);
+              damagePlayer(15, mt.x, 'Un meteorito ardiente te ha impactado.');
+              meteors.splice(i, 1);
+              if (gameState !== 'PLAYING') return;
+              continue;
+            }
+
+            let hitRock = false;
+            for (const rk of rocks) {
+              if (aabb(meteorBox, rk)) { hitRock = true; break; }
+            }
+
+            if (hitRock || mt.y + mt.r >= GROUND_Y) {
+              sound.meteor();
+              emitParticles(mt.x, Math.min(mt.y, GROUND_Y), '#fb923c', 16, 190, 4.5, 360);
+              meteors.splice(i, 1);
+            }
+          }
+
+          // Cangrejos de lava con colisión sólida
+          for (const crab of lavaCrabs) {
+            if (!crab.alive) continue;
+            crab.x += crab.dir * crab.speed * dt;
+            crab.walkPhase += dt * 14;
+            if (crab.x <= crab.minX) { crab.x = crab.minX; crab.dir = 1; }
+            else if (crab.x + crab.w >= crab.maxX) { crab.x = crab.maxX - crab.w; crab.dir = -1; }
+
+            if (aabb(player, crab)) {
+              separateMovingEnemyFromPlayer(crab, crab.minX, crab.maxX - crab.w);
+              damagePlayer(10, crab.x + crab.w / 2, 'Un cangrejo de lava te ha pinchado con sus pinzas ardientes.');
+              if (gameState !== 'PLAYING') return;
+            }
+          }
+
+          // Palitos de cangrejo curativos (+20% VIDA)
+          for (let i = crabSticks.length - 1; i >= 0; i--) {
+            const st = crabSticks[i];
+            if (st.collected) continue;
+            st.bob += dt * 4.5;
+            st.vy += GRAVITY * 0.75 * dt;
+            st.y += st.vy * dt;
+            if (st.y + st.h >= GROUND_Y - 4) {
+              st.y = GROUND_Y - 4 - st.h;
+              st.vy = 0;
+            }
+
+            if (aabb(player, st)) {
+              st.collected = true;
+              const prevHp = player.hp;
+              player.hp = Math.min(player.maxHp, player.hp + 20);
+              const gained = Math.round(player.hp - prevHp);
+              sound.heal();
+              emitParticles(st.x + st.w / 2, st.y + st.h / 2, '#4ade80', 18, 175, 4.5, 160);
+              emitFloatingText(st.x + st.w / 2, st.y - 12, gained > 0 ? `+${gained}% VIDA` : 'VIDA AL 100%', '#4ade80');
+              crabSticks.splice(i, 1);
+            }
+          }
+
+          // Portal de salida del Nivel 2
+          if (exitPortal && aabb(player, exitPortal)) {
+            triggerVictory();
+            return;
           }
         }
 
-        // -----------------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // PARTÍCULAS, TEXTOS FLOTANTES Y CÁMARA
-        // -----------------------------------------------------------------------
+        // ---------------------------------------------------------------------
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.vy += pt.gravity * dt;
@@ -2078,24 +2214,254 @@
           if (ft.life <= 0) floatingTexts.splice(i, 1);
         }
 
-        // Cámara con seguimiento suave y bloqueo en la arena final
         let targetCamX = player.x + player.w / 2 - W * 0.36;
-        if (camera.arenaLocked) {
+        if (currentLevel === 1 && camera.arenaLocked) {
           targetCamX = LEVEL_WIDTH - W;
         }
-        targetCamX = clamp(targetCamX, 0, LEVEL_WIDTH - W);
+        targetCamX = clamp(targetCamX, 0, activeLevelWidth - W);
         camera.x += (targetCamX - camera.x) * Math.min(1, dt * 8);
 
-        // Limpiar pulsaciones de un solo frame
         input.jumpPressed = false;
         input.attackPressed = false;
       }
 
       // =========================================================================
-      // 8. RENDERIZADO PROCEDURAL EN CANVAS 2D
+      // RENDERIZADO PROCEDURAL EN CANVAS 2D
+      // =========================================================================
+      function drawSpeechBubble(anchorX, anchorY, text, borderColor = '#fbbf24') {
+        ctx.save();
+        ctx.font = '700 13.5px system-ui, sans-serif';
+        const maxWidth = 370;
+        const words = text.split(' ');
+        const lines = [];
+        let line = '';
+        for (const w of words) {
+          const test = line ? `${line} ${w}` : w;
+          if (ctx.measureText(test).width > maxWidth - 26 && line) {
+            lines.push(line);
+            line = w;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+
+        const lineH = 18;
+        const boxW = Math.min(maxWidth, Math.max(180, ...lines.map(l => ctx.measureText(l).width + 28)));
+        const boxH = lines.length * lineH + 16;
+        const boxX = clamp(anchorX - boxW / 2, 16, W - boxW - 16);
+        const boxY = clamp(anchorY - boxH - 16, 76, GROUND_Y - boxH - 20);
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 12);
+        ctx.fill();
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const tipX = clamp(anchorX, boxX + 18, boxX + boxW - 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+        ctx.beginPath();
+        ctx.moveTo(tipX - 8, boxY + boxH - 1);
+        ctx.lineTo(tipX + 8, boxY + boxH - 1);
+        ctx.lineTo(tipX, boxY + boxH + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        lines.forEach((ln, idx) => {
+          ctx.fillText(ln, boxX + boxW / 2, boxY + 21 + idx * lineH);
+        });
+        ctx.restore();
+      }
+
+      function drawRubtoculus(cx, cy, radius, angle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        const glow = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 2.1);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+        glow.addColorStop(0.45, 'rgba(244, 63, 94, 0.65)');
+        glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Octágono regular exterior (Rubtóculus)
+        const sides = 8;
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const a = (i * Math.PI * 2) / sides;
+          const px = Math.cos(a) * radius;
+          const py = Math.sin(a) * radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        const gemGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+        gemGrad.addColorStop(0, '#fda4af');
+        gemGrad.addColorStop(0.5, '#e11d48');
+        gemGrad.addColorStop(1, '#881337');
+        ctx.fillStyle = gemGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Faceta octogonal interior brillante
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const a = (i * Math.PI * 2) / sides;
+          const px = Math.cos(a) * (radius * 0.52);
+          const py = Math.sin(a) * (radius * 0.52);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.75)';
+        ctx.fill();
+
+        // Destellos centelleantes
+        const sparkle = 0.6 + 0.4 * Math.sin(levelTime * 18);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${sparkle})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-radius * 1.35, 0);
+        ctx.lineTo(radius * 1.35, 0);
+        ctx.moveTo(0, -radius * 1.35);
+        ctx.lineTo(0, radius * 1.35);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawCutscenePortal() {
+        if (!bossCutscene || bossCutscene.portalRadius <= 1) return;
+        const cs = bossCutscene;
+        const sx = cs.portalX - camera.x;
+        const sy = cs.portalY;
+        const r = cs.portalRadius;
+
+        ctx.save();
+        const outerGlow = ctx.createRadialGradient(sx, sy, r * 0.1, sx, sy, r * 1.6);
+        outerGlow.addColorStop(0, '#090d16');
+        outerGlow.addColorStop(0.5, 'rgba(147, 51, 234, 0.85)');
+        outerGlow.addColorStop(0.82, 'rgba(244, 63, 94, 0.55)');
+        outerGlow.addColorStop(1, 'rgba(147, 51, 234, 0)');
+        ctx.fillStyle = outerGlow;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * (0.35 + k * 0.24), cs.orbAngle + k * 2, cs.orbAngle + k * 2 + Math.PI * 1.35);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawCutsceneForeground() {
+        if (!bossCutscene) return;
+        const cs = bossCutscene;
+
+        if (cs.phase === 'absorb') {
+          const px = player.x + player.w / 2 - camera.x;
+          const py = player.y + player.h / 2;
+          const sx = cs.portalX - camera.x;
+          const sy = cs.portalY;
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 114, 182, 0.72)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(px - 10, py - 10);
+          ctx.lineTo(sx, sy);
+          ctx.moveTo(px + 10, py + 10);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const orbSx = (cs.phase === 'absorb' ? cs.portalX : cs.orbX) - camera.x;
+        const orbSy = cs.phase === 'absorb' ? cs.portalY : cs.orbY;
+        drawRubtoculus(orbSx, orbSy, 18, cs.orbAngle);
+
+        if (cs.phase === 'dialog' && boss) {
+          drawSpeechBubble(
+            boss.x + boss.w / 2 - camera.x,
+            boss.y - 12,
+            'Crees que me has vencido, esto solo acaba de empezar. Con este Rubtóculus te encerraré en otra dimensión y seguiré conquistando este mundo',
+            '#f43f5e'
+          );
+        }
+      }
+
+      // =========================================================================
+      // DIBUJO DE FONDOS, TERRENO, PERSONAJE Y ENEMIGOS
       // =========================================================================
       function drawBackground() {
-        // Cielo azul despejado en degradado
+        if (currentLevel === 2) {
+          // Cielo morado estrellado de la otra dimensión
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+          skyGrad.addColorStop(0, '#140b2e');
+          skyGrad.addColorStop(0.55, '#3b0764');
+          skyGrad.addColorStop(1, '#6b21a8');
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          // Estrellas parpadeantes
+          for (const st of level2Stars) {
+            const sx = ((st.x - camera.x * 0.12) % W + W) % W;
+            const alpha = 0.45 + 0.55 * Math.abs(Math.sin(levelTime * 2.5 + st.twinkle));
+            ctx.fillStyle = `rgba(254, 249, 195, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(sx, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Luna/planeta dimensional púrpura
+          const moonX = 790 - camera.x * 0.03;
+          const moonY = 88;
+          const moonHalo = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 80);
+          moonHalo.addColorStop(0, 'rgba(244, 114, 182, 0.9)');
+          moonHalo.addColorStop(0.45, 'rgba(168, 85, 247, 0.35)');
+          moonHalo.addColorStop(1, 'rgba(168, 85, 247, 0)');
+          ctx.fillStyle = moonHalo;
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, 80, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#f5d0fe';
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Montañas volcánicas oscuras
+          ctx.fillStyle = '#2e1065';
+          ctx.beginPath();
+          ctx.moveTo(0, GROUND_Y);
+          for (let x = -200; x <= W + 260; x += 200) {
+            const worldM = Math.floor((x + camera.x * 0.22) / 200);
+            const peakH = 135 + Math.abs(Math.sin(worldM * 2.1)) * 95;
+            const screenX = worldM * 200 - camera.x * 0.22;
+            ctx.lineTo(screenX + 100, GROUND_Y - peakH);
+            ctx.lineTo(screenX + 200, GROUND_Y - 35);
+          }
+          ctx.lineTo(W, GROUND_Y);
+          ctx.closePath();
+          ctx.fill();
+          return;
+        }
+
+        // Nivel 1: Cielo azul y valle verde
         const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
         skyGrad.addColorStop(0, '#0284c7');
         skyGrad.addColorStop(0.55, '#38bdf8');
@@ -2103,7 +2469,6 @@
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, W, H);
 
-        // Sol brillante con halo
         const sunX = 815 - camera.x * 0.03;
         const sunY = 86;
         const sunHalo = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 85);
@@ -2120,7 +2485,6 @@
         ctx.arc(sunX, sunY, 32, 0, Math.PI * 2);
         ctx.fill();
 
-        // Nubes suaves en parallax
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         for (let i = 0; i < 12; i++) {
           const cx = ((i * 280 - camera.x * 0.14 + levelTime * 10) % (W + 240)) - 120;
@@ -2132,7 +2496,6 @@
           ctx.fill();
         }
 
-        // Montañas lejanas (parallax 0.2)
         ctx.fillStyle = '#648dae';
         ctx.beginPath();
         ctx.moveTo(0, GROUND_Y);
@@ -2147,7 +2510,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Colinas verdes suaves en segundo plano (parallax 0.38)
         ctx.fillStyle = '#4ade80';
         ctx.beginPath();
         ctx.moveTo(0, GROUND_Y);
@@ -2160,7 +2522,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Colinas verdes cercanas (parallax 0.6)
         ctx.fillStyle = '#22c55e';
         ctx.beginPath();
         ctx.moveTo(0, GROUND_Y);
@@ -2175,17 +2536,92 @@
       }
 
       function drawTerrain() {
-        // Suelo principal y tierra subyacente
+        if (currentLevel === 2) {
+          // Suelo volcánico oscuro
+          ctx.fillStyle = '#1e1b4b';
+          ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+          ctx.fillStyle = '#581c87';
+          ctx.fillRect(0, GROUND_Y, W, 14);
+          ctx.fillStyle = '#9333ea';
+          ctx.fillRect(0, GROUND_Y, W, 4);
+
+          // Ríos de lava ardiente
+          for (const lava of lavaRivers) {
+            const sx = lava.x - camera.x;
+            if (sx + lava.w < -40 || sx > W + 40) continue;
+
+            const lavaGrad = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 64);
+            lavaGrad.addColorStop(0, '#fef08a');
+            lavaGrad.addColorStop(0.25, '#f97316');
+            lavaGrad.addColorStop(1, '#991b1b');
+            ctx.fillStyle = lavaGrad;
+            ctx.fillRect(sx, GROUND_Y, lava.w, 64);
+
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let ox = 0; ox <= lava.w; ox += 12) {
+              const wy = GROUND_Y + 4 + Math.sin(ox * 0.14 + levelTime * 5.5) * 2.5;
+              if (ox === 0) ctx.moveTo(sx + ox, wy);
+              else ctx.lineTo(sx + ox, wy);
+            }
+            ctx.stroke();
+          }
+
+          // Rocas volcánicas sólidas
+          for (const rk of rocks) {
+            const sx = rk.x - camera.x;
+            if (sx + rk.w < -40 || sx > W + 40) continue;
+
+            const rockGrad = ctx.createLinearGradient(sx, rk.y, sx, rk.y + rk.h);
+            rockGrad.addColorStop(0, '#6b21a8');
+            rockGrad.addColorStop(0.3, '#3b0764');
+            rockGrad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = rockGrad;
+            ctx.beginPath();
+            ctx.roundRect(sx, rk.y, rk.w, rk.h, 10);
+            ctx.fill();
+
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#e879f9';
+            ctx.fillRect(sx + 8, rk.y + 3, rk.w - 16, 3);
+          }
+
+          // Portal de salida del Nivel 2
+          if (exitPortal) {
+            const ex = exitPortal.x + exitPortal.w / 2 - camera.x;
+            const ey = exitPortal.y + exitPortal.h / 2;
+            const pGlow = ctx.createRadialGradient(ex, ey, 8, ex, ey, 68);
+            pGlow.addColorStop(0, '#fef08a');
+            pGlow.addColorStop(0.45, 'rgba(52, 211, 153, 0.85)');
+            pGlow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+            ctx.fillStyle = pGlow;
+            ctx.beginPath();
+            ctx.arc(ex, ey, 68, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#a7f3d0';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, 26, 48, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          return;
+        }
+
+        // Nivel 1: Pradera, lagos, arenas movedizas
         ctx.fillStyle = '#78350f';
         ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
 
-        // Capa de césped superior
         ctx.fillStyle = '#16a34a';
         ctx.fillRect(0, GROUND_Y, W, 16);
         ctx.fillStyle = '#4ade80';
         ctx.fillRect(0, GROUND_Y, W, 5);
 
-        // Detalles de briznas de hierba y piedritas
         const startTile = Math.floor(camera.x / 40) * 40;
         for (let wx = startTile; wx < camera.x + W + 40; wx += 40) {
           const sx = wx - camera.x;
@@ -2202,23 +2638,19 @@
           ctx.fill();
         }
 
-        // Dibujar Lagos Profundos (recortando la pradera con cavidad de agua)
         for (const lake of lakes) {
           const sx = lake.x - camera.x;
           if (sx + lake.w < -40 || sx > W + 40) continue;
 
-          // Fondo del lago
           ctx.fillStyle = '#1e3a8a';
           ctx.fillRect(sx, GROUND_Y, lake.w, lake.depth + 8);
 
-          // Agua azul translúcida
           const waterGrad = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + lake.depth);
           waterGrad.addColorStop(0, 'rgba(56, 189, 248, 0.88)');
           waterGrad.addColorStop(1, 'rgba(29, 78, 216, 0.96)');
           ctx.fillStyle = waterGrad;
           ctx.fillRect(sx, GROUND_Y + 4, lake.w, lake.depth);
 
-          // Ondas animadas en la superficie
           ctx.strokeStyle = '#e0f2fe';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
@@ -2230,7 +2662,6 @@
           ctx.stroke();
         }
 
-        // Dibujar Arenas Movedizas
         for (const qs of quicksands) {
           const sx = qs.x - camera.x;
           if (sx + qs.w < -40 || sx > W + 40) continue;
@@ -2242,7 +2673,6 @@
           ctx.fillStyle = sandGrad;
           ctx.fillRect(sx, GROUND_Y, qs.w, 48);
 
-          // Ondas de arena movediza
           ctx.strokeStyle = '#fef08a';
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -2254,7 +2684,6 @@
           ctx.stroke();
         }
 
-        // Estandarte de entrada a la Arena del Jefe Malo
         const gateX = 4460 - camera.x;
         if (gateX > -80 && gateX < W + 80) {
           ctx.fillStyle = '#451a03';
@@ -2270,7 +2699,7 @@
       }
 
       function drawTreesAndVines() {
-        // Árboles sólidos (tronco + copa frondosa)
+        if (currentLevel !== 1) return;
         for (const t of trees) {
           const sx = t.x - camera.x;
           if (sx + t.w < -60 || sx > W + 60) continue;
@@ -2281,13 +2710,11 @@
           const trunkY = t.y + canopyH * 0.65;
           const trunkH = GROUND_Y - trunkY;
 
-          // Tronco texturizado
           ctx.fillStyle = '#713f12';
           ctx.fillRect(trunkX, trunkY, trunkW, trunkH);
           ctx.fillStyle = '#854d0e';
           ctx.fillRect(trunkX + 5, trunkY, trunkW * 0.35, trunkH);
 
-          // Copa frondosa sólida (alineada con el techo AABB t.y para aterrizaje visual exacto)
           ctx.fillStyle = '#15803d';
           ctx.beginPath();
           ctx.roundRect(sx, t.y, t.w, canopyH, 18);
@@ -2298,12 +2725,10 @@
           ctx.roundRect(sx + 4, t.y + 3, t.w - 8, canopyH * 0.68, 14);
           ctx.fill();
 
-          // Brillo superior de la copa
           ctx.fillStyle = '#86efac';
           ctx.fillRect(sx + 14, t.y + 4, t.w - 28, 4);
         }
 
-        // Enredaderas colgantes
         for (const v of vines) {
           const sx = v.x - camera.x;
           if (sx < -40 || sx > W + 40) continue;
@@ -2318,7 +2743,6 @@
           }
           ctx.stroke();
 
-          // Hojitas a lo largo de la enredadera
           for (let y = v.topY + 12; y < v.bottomY - 8; y += 26) {
             const wave = Math.sin(y * 0.05 + levelTime * 2.5 + v.sway) * 3;
             const side = ((Math.floor(y / 26) % 2) === 0) ? 1 : -1;
@@ -2331,7 +2755,7 @@
       }
 
       function drawMushroomsAndHerbs() {
-        // Champiñones saltarines (setas rojas con lunares blancos y tallo grueso)
+        if (currentLevel !== 1) return;
         for (const m of mushrooms) {
           const sx = m.x - camera.x;
           if (sx + m.w < -40 || sx > W + 40) continue;
@@ -2339,20 +2763,17 @@
           const squash = Math.sin(m.bounceAnim * Math.PI) * 7;
           const capY = m.y + squash;
 
-          // Tallo grueso
           ctx.fillStyle = '#fef3c7';
           ctx.beginPath();
           ctx.roundRect(sx + 12, capY + 12, m.w - 24, m.h - 12 - squash, 6);
           ctx.fill();
 
-          // Sombrero rojo
           ctx.fillStyle = '#ef4444';
           ctx.beginPath();
           ctx.ellipse(sx + m.w / 2, capY + 14, m.w / 2 + squash * 0.4, 15 - squash * 0.3, 0, Math.PI, Math.PI * 2);
           ctx.fill();
           ctx.fillRect(sx - squash * 0.2, capY + 12, m.w + squash * 0.4, 5);
 
-          // Lunares blancos
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
           ctx.arc(sx + 13, capY + 8, 4, 0, Math.PI * 2);
@@ -2361,7 +2782,6 @@
           ctx.fill();
         }
 
-        // Hierbas medicinales brillantes
         for (const h of herbs) {
           if (h.collected) continue;
           const sx = h.x - camera.x;
@@ -2371,7 +2791,6 @@
           const cx = sx + h.w / 2;
           const cy = floatY + h.h / 2;
 
-          // Halo dorado curativo
           const glow = ctx.createRadialGradient(cx, cy, 3, cx, cy, 22);
           glow.addColorStop(0, 'rgba(74, 222, 128, 0.85)');
           glow.addColorStop(0.6, 'rgba(250, 204, 21, 0.35)');
@@ -2381,7 +2800,6 @@
           ctx.arc(cx, cy, 22, 0, Math.PI * 2);
           ctx.fill();
 
-          // Hojas verdes brillantes
           ctx.fillStyle = '#22c55e';
           ctx.beginPath();
           ctx.ellipse(cx - 6, cy + 2, 8, 4.5, -0.5, 0, Math.PI * 2);
@@ -2389,7 +2807,6 @@
           ctx.ellipse(cx, cy - 4, 5, 9, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Destello dorado central
           ctx.fillStyle = '#fef08a';
           ctx.beginPath();
           ctx.arc(cx, cy, 3, 0, Math.PI * 2);
@@ -2398,8 +2815,7 @@
       }
 
       function drawPlayer() {
-        // Parpadeo de invulnerabilidad
-        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0) {
+        if (!bossCutscene && player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0) {
           return;
         }
 
@@ -2410,7 +2826,13 @@
 
         ctx.save();
 
-        // Patitas animadas
+        if (bossCutscene && bossCutscene.phase === 'absorb') {
+          ctx.translate(cx, cy);
+          ctx.rotate(player.cutsceneAngle);
+          ctx.scale(player.cutsceneScale, player.cutsceneScale);
+          ctx.translate(-cx, -cy);
+        }
+
         const stepOffset = player.onGround && Math.abs(player.vx) > 5 ? Math.sin(player.walkAnim) * 4 : 0;
         ctx.fillStyle = '#0f766e';
         ctx.beginPath();
@@ -2418,7 +2840,6 @@
         ctx.roundRect(cx + 3, sy + player.h - 9 - stepOffset, 9, 9, 4);
         ctx.fill();
 
-        // Cuerpo redondeado azul-turquesa
         const bodyGrad = ctx.createLinearGradient(sx, sy + 6, sx, sy + player.h - 4);
         bodyGrad.addColorStop(0, '#2dd4bf');
         bodyGrad.addColorStop(1, '#0d9488');
@@ -2427,13 +2848,11 @@
         ctx.roundRect(sx + 2, sy + 7, player.w - 4, player.h - 12, 14);
         ctx.fill();
 
-        // Barriguita clara
         ctx.fillStyle = '#99f6e4';
         ctx.beginPath();
         ctx.ellipse(cx + player.facing * 2, sy + 27, 9, 8, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Cuernitos pequeños simpáticos
         ctx.fillStyle = '#fef3c7';
         ctx.beginPath();
         ctx.moveTo(cx - 10, sy + 10);
@@ -2444,7 +2863,6 @@
         ctx.lineTo(cx + 4, sy + 8);
         ctx.fill();
 
-        // Bufanda roja ondeante
         ctx.fillStyle = '#ef4444';
         ctx.fillRect(sx + 4, sy + 21, player.w - 8, 5);
         const scarfWave = Math.sin(levelTime * 10) * 3;
@@ -2456,7 +2874,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Ojos expresivos
         const eyeOffsetX = player.facing * 5;
         if (player.blinkTimer > 0) {
           ctx.fillStyle = '#ffffff';
@@ -2481,7 +2898,6 @@
           ctx.stroke();
         }
 
-        // Espada brillante y arco luminoso al atacar
         const handX = cx + player.facing * 14;
         const handY = sy + 24;
 
@@ -2491,7 +2907,6 @@
           const endAng = player.facing === 1 ? 0.9 : Math.PI - 0.9;
           const currentAng = startAng + (endAng - startAng) * progress;
 
-          // Arco luminoso del espadazo
           ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
           ctx.lineWidth = 10;
           ctx.lineCap = 'round';
@@ -2505,7 +2920,6 @@
           );
           ctx.stroke();
 
-          // Hoja de la espada en movimiento
           ctx.save();
           ctx.translate(handX, handY);
           ctx.rotate(currentAng);
@@ -2520,7 +2934,6 @@
           ctx.fill();
           ctx.restore();
         } else {
-          // Espada en reposo lista para combatir
           ctx.save();
           ctx.translate(handX, handY);
           ctx.rotate(player.facing === 1 ? -0.45 : Math.PI + 0.45);
@@ -2536,7 +2949,6 @@
           ctx.restore();
         }
 
-        // Efecto eléctrico / aturdimiento si está PARALIZADO
         if (player.paralyzedTimer > 0) {
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 2.5;
@@ -2553,10 +2965,132 @@
         }
 
         ctx.restore();
+
+        if (currentLevel === 2 && level2IntroTimer > 0) {
+          drawSpeechBubble(
+            cx,
+            sy - 8,
+            'Tengo que buscar la forma de escapar y derrotar al Jefe Malo',
+            '#38bdf8'
+          );
+        }
       }
 
       function drawEnemiesAndBoss() {
-        // Enemigos normales
+        if (currentLevel === 2) {
+          // Cangrejos de lava con pinzas ardientes
+          for (const crab of lavaCrabs) {
+            if (!crab.alive) continue;
+            const sx = crab.x - camera.x;
+            if (sx + crab.w < -60 || sx > W + 60) continue;
+
+            const cx = sx + crab.w / 2;
+            const cy = crab.y + crab.h / 2 + 4;
+            const legMove = Math.sin(crab.walkPhase) * 3;
+
+            ctx.strokeStyle = '#ea580c';
+            ctx.lineWidth = 3;
+            for (const side of [-1, 1]) {
+              for (let idx = 0; idx < 3; idx++) {
+                ctx.beginPath();
+                ctx.moveTo(cx + side * 10, cy + 4);
+                ctx.lineTo(cx + side * (18 + idx * 2), crab.y + crab.h + (idx % 2 === 0 ? legMove : -legMove));
+                ctx.stroke();
+              }
+            }
+
+            const shellGrad = ctx.createRadialGradient(cx, cy - 4, 4, cx, cy, 22);
+            shellGrad.addColorStop(0, '#fde047');
+            shellGrad.addColorStop(0.5, '#ef4444');
+            shellGrad.addColorStop(1, '#7f1d1d');
+            ctx.fillStyle = shellGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 19, 13, 0, Math.PI, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(cx - 19, cy - 1, 38, 6);
+
+            const clawSnap = Math.sin(levelTime * 10) * 0.25;
+            for (const side of [-1, 1]) {
+              const clawX = cx + side * 21;
+              const clawY = cy - 6;
+              ctx.fillStyle = '#fb923c';
+              ctx.beginPath();
+              ctx.arc(clawX, clawY, 7, 0.3 + clawSnap, Math.PI * 2 - 0.3 - clawSnap);
+              ctx.lineTo(clawX, clawY);
+              ctx.closePath();
+              ctx.fill();
+            }
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx - 6, cy - 8, 2.8, 0, Math.PI * 2);
+            ctx.arc(cx + 6, cy - 8, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Palitos de cangrejo curativos (blanco y rojo/naranja)
+          for (const st of crabSticks) {
+            if (st.collected) continue;
+            const sx = st.x - camera.x;
+            const sy = st.y + Math.sin(st.bob) * 3;
+            const cx = sx + st.w / 2;
+            const cy = sy + st.h / 2;
+
+            const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18);
+            glow.addColorStop(0, 'rgba(74, 222, 128, 0.85)');
+            glow.addColorStop(1, 'rgba(74, 222, 128, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-0.25);
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.roundRect(-13, -5, 26, 10, 4);
+            ctx.fill();
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(-13, -5, 26, 4);
+            ctx.restore();
+          }
+
+          // Meteoritos cayendo
+          for (const mt of meteors) {
+            const sx = mt.x - camera.x;
+            if (mt.warnTimer > 0) {
+              ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+              ctx.beginPath();
+              ctx.moveTo(sx, 26);
+              ctx.lineTo(sx - 10, 10);
+              ctx.lineTo(sx + 10, 10);
+              ctx.closePath();
+              ctx.fill();
+              continue;
+            }
+
+            const mGlow = ctx.createRadialGradient(sx, mt.y, 4, sx, mt.y, mt.r * 2);
+            mGlow.addColorStop(0, '#fef08a');
+            mGlow.addColorStop(0.5, 'rgba(249, 115, 22, 0.8)');
+            mGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+            ctx.fillStyle = mGlow;
+            ctx.beginPath();
+            ctx.arc(sx, mt.y, mt.r * 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#7c2d12';
+            ctx.beginPath();
+            ctx.arc(sx, mt.y, mt.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+          return;
+        }
+
+        // Enemigos del Nivel 1
         for (const en of enemies) {
           if (!en.alive) continue;
           const sx = en.x - camera.x;
@@ -2566,7 +3100,6 @@
             const floatY = en.y + Math.sin(levelTime * 5 + en.x * 0.02) * 4;
             const cx = sx + en.w / 2;
 
-            // Cuerpo espectral translúcido
             ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
             ctx.beginPath();
             ctx.arc(cx, floatY + 18, 18, Math.PI, 0);
@@ -2578,7 +3111,6 @@
             ctx.closePath();
             ctx.fill();
 
-            // Ojos brillantes y boca gritando
             ctx.fillStyle = '#0f172a';
             ctx.beginPath();
             ctx.arc(cx - 6 + en.dir * 3, floatY + 16, 3, 0, Math.PI * 2);
@@ -2592,7 +3124,6 @@
           } else if (en.type === 'wizard') {
             const cx = sx + en.w / 2;
 
-            // Túnica púrpura
             ctx.fillStyle = '#6b21a8';
             ctx.beginPath();
             ctx.moveTo(cx, en.y + 18);
@@ -2601,7 +3132,6 @@
             ctx.closePath();
             ctx.fill();
 
-            // Sombrero puntiagudo
             ctx.fillStyle = '#4c1d95';
             ctx.beginPath();
             ctx.moveTo(cx, en.y - 6);
@@ -2610,12 +3140,10 @@
             ctx.closePath();
             ctx.fill();
 
-            // Ojos amarillos brillantes bajo el sombrero
             ctx.fillStyle = '#fde047';
             ctx.fillRect(cx - 7 + en.dir * 3, en.y + 22, 4, 3);
             ctx.fillRect(cx + 3 + en.dir * 3, en.y + 22, 4, 3);
 
-            // Báculo chispeante
             const staffX = cx + en.dir * 18;
             ctx.strokeStyle = '#92400e';
             ctx.lineWidth = 4;
@@ -2630,18 +3158,15 @@
             ctx.arc(staffX, en.y + 10, orbR, 0, Math.PI * 2);
             ctx.fill();
           } else if (en.type === 'invisible') {
-            // Monstruo invisible con ropa: SOLO sombrero, abrigo/túnica, botas animadas y espada
             const cx = sx + en.w / 2;
             const step = Math.sin(en.walkPhase) * 4;
 
-            // Botas animadas
             ctx.fillStyle = '#1e293b';
             ctx.beginPath();
             ctx.roundRect(cx - 11, en.y + en.h - 10 + step, 9, 10, 3);
             ctx.roundRect(cx + 2, en.y + en.h - 10 - step, 9, 10, 3);
             ctx.fill();
 
-            // Abrigo / túnica flotante (sin cabeza ni manos visibles)
             ctx.fillStyle = '#334155';
             ctx.beginPath();
             ctx.roundRect(sx + 4, en.y + 18, en.w - 8, 26, 6);
@@ -2649,14 +3174,12 @@
             ctx.fillStyle = '#dc2626';
             ctx.fillRect(sx + 5, en.y + 28, en.w - 10, 4);
 
-            // Sombrero aventurero flotando sobre el cuello vacío
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(sx, en.y + 10, en.w, 4);
             ctx.beginPath();
             ctx.roundRect(sx + 7, en.y + 1, en.w - 14, 10, 4);
             ctx.fill();
 
-            // Espada flotando en mano invisible
             const swordX = cx + en.dir * 16;
             const swordY = en.y + 30;
             ctx.save();
@@ -2673,18 +3196,17 @@
           }
         }
 
-        // JEFE MALO (Gigantesco y aterrador)
-        if (boss && boss.alive) {
-          if (boss.invulnTimer > 0 && Math.floor(boss.invulnTimer * 20) % 2 === 0) {
+        // JEFE MALO
+        if (boss && (boss.alive || bossCutscene)) {
+          if (!bossCutscene && boss.invulnTimer > 0 && Math.floor(boss.invulnTimer * 20) % 2 === 0) {
             return;
           }
 
           const sx = boss.x - camera.x;
           const sy = boss.y;
           const cx = sx + boss.w / 2;
-          const step = Math.sin(boss.walkPhase) * 5;
+          const step = boss.alive && boss.stunTimer <= 0 ? Math.sin(boss.walkPhase) * 5 : 0;
 
-          // Capa carmesí ondeante
           ctx.fillStyle = '#991b1b';
           ctx.beginPath();
           ctx.moveTo(cx - boss.dir * 14, sy + 28);
@@ -2693,12 +3215,10 @@
           ctx.closePath();
           ctx.fill();
 
-          // Piernas con grebas oscuras
           ctx.fillStyle = '#1e293b';
           ctx.fillRect(cx - 22, sy + boss.h - 24 + step, 16, 24);
           ctx.fillRect(cx + 6, sy + boss.h - 24 - step, 16, 24);
 
-          // Armadura oscura corrompida
           const armorGrad = ctx.createLinearGradient(sx, sy + 24, sx, sy + boss.h - 20);
           armorGrad.addColorStop(0, '#334155');
           armorGrad.addColorStop(1, '#0f172a');
@@ -2707,14 +3227,12 @@
           ctx.roundRect(sx + 8, sy + 24, boss.w - 16, boss.h - 44, 14);
           ctx.fill();
 
-          // Hombreras con pinchos
           ctx.fillStyle = '#475569';
           ctx.beginPath();
           ctx.arc(sx + 10, sy + 32, 14, 0, Math.PI * 2);
           ctx.arc(sx + boss.w - 10, sy + 32, 14, 0, Math.PI * 2);
           ctx.fill();
 
-          // Cabeza y corona corrompida
           ctx.fillStyle = '#4c1d95';
           ctx.beginPath();
           ctx.roundRect(cx - 18, sy + 2, 36, 26, 8);
@@ -2731,12 +3249,19 @@
           ctx.lineTo(cx + 18, sy + 4);
           ctx.fill();
 
-          // Ojos brillantes carmesí
           ctx.fillStyle = '#ef4444';
           ctx.fillRect(cx - 10 + boss.dir * 4, sy + 12, 6, 4);
           ctx.fillRect(cx + 4 + boss.dir * 4, sy + 12, 6, 4);
 
-          // Gran báculo-espada del Jefe Malo
+          if (boss.alive && boss.stunTimer > 0) {
+            ctx.fillStyle = '#fde047';
+            const sAng = levelTime * 12;
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(sAng) * 22, sy - 14 + Math.sin(sAng) * 5, 3.5, 0, Math.PI * 2);
+            ctx.arc(cx + Math.cos(sAng + Math.PI) * 22, sy - 14 + Math.sin(sAng + Math.PI) * 5, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
           const weaponX = cx + boss.dir * 34;
           ctx.strokeStyle = '#7f1d1d';
           ctx.lineWidth = 6;
@@ -2745,7 +3270,6 @@
           ctx.lineTo(weaponX + boss.dir * 12, sy + boss.h - 4);
           ctx.stroke();
 
-          // Orbe cargado según ataque
           let orbColor = '#a855f7';
           if (boss.state === 'windup_scream') orbColor = '#e0f2fe';
           if (boss.state === 'windup_lightning') orbColor = '#fde047';
@@ -2758,13 +3282,11 @@
       }
 
       function drawProjectilesAndParticles() {
-        // Proyectiles (ráfagas sonoras y rayos eléctricos)
         for (const p of projectiles) {
           const sx = p.x - camera.x;
           if (sx + p.w < -60 || sx > W + 60) continue;
 
           if (p.type === 'sonic') {
-            // Onda sonora creciente translúcida a ras de suelo
             ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
             ctx.lineWidth = 4;
             ctx.beginPath();
@@ -2777,7 +3299,6 @@
             ctx.arc(sx + p.w / 2 - (p.vx > 0 ? 8 : -8), p.y + p.h / 2, 10, p.vx > 0 ? -0.9 : Math.PI - 0.9, p.vx > 0 ? 0.9 : Math.PI + 0.9);
             ctx.stroke();
           } else if (p.type === 'lightning') {
-            // Rayo eléctrico horizontal alto/ancho
             const grad = ctx.createLinearGradient(sx, p.y, sx + p.w, p.y);
             grad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
             grad.addColorStop(0.5, 'rgba(254, 240, 138, 0.92)');
@@ -2785,7 +3306,6 @@
             ctx.fillStyle = grad;
             ctx.fillRect(sx, p.y, p.w, p.h);
 
-            // Chispas zigzag verticales
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 3;
             ctx.beginPath();
@@ -2798,7 +3318,6 @@
           }
         }
 
-        // Partículas
         for (const pt of particles) {
           const sx = pt.x - camera.x;
           ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
@@ -2809,7 +3328,6 @@
         }
         ctx.globalAlpha = 1;
 
-        // Textos flotantes
         for (const ft of floatingTexts) {
           const sx = ft.x - camera.x;
           ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
@@ -2826,7 +3344,6 @@
       function drawHUD() {
         if (gameState !== 'PLAYING' && gameState !== 'PAUSED') return;
 
-        // Panel superior izquierdo: Vida del Protagonista
         ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
         ctx.beginPath();
         ctx.roundRect(14, 12, 250, 58, 12);
@@ -2838,13 +3355,12 @@
         ctx.fillStyle = '#f8fafc';
         ctx.font = '800 15px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('PEQUEÑO GUARDIÁN', 26, 33);
+        ctx.fillText(currentLevel === 2 ? 'DIMENSIÓN RUBTÓCULUS' : 'PEQUEÑO GUARDIÁN', 26, 33);
 
         const hpPct = clamp(player.hp / player.maxHp, 0, 1);
         ctx.textAlign = 'right';
         ctx.fillText(`${Math.ceil(player.hp)}%`, 252, 33);
 
-        // Barra de vida
         ctx.fillStyle = '#1e293b';
         ctx.beginPath();
         ctx.roundRect(26, 40, 224, 18, 9);
@@ -2861,7 +3377,6 @@
           ctx.fill();
         }
 
-        // Indicadores de estado dinámicos
         let statusBanner = null;
         if (player.paralyzedTimer > 0) {
           statusBanner = {
@@ -2914,8 +3429,7 @@
           ctx.fillText(statusBanner.text, W / 2, boxY + 23);
         }
 
-        // Barra de vida del JEFE MALO cuando el jugador se acerca a la arena final
-        if (boss && boss.alive && (player.x >= 4250 || camera.arenaLocked)) {
+        if (currentLevel === 1 && boss && boss.alive && (player.x >= 4250 || camera.arenaLocked)) {
           const bossBoxW = 390;
           const bossBoxX = (W - bossBoxW) / 2;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
@@ -2963,7 +3477,9 @@
         drawTreesAndVines();
         drawMushroomsAndHerbs();
         drawEnemiesAndBoss();
+        drawCutscenePortal();
         drawPlayer();
+        drawCutsceneForeground();
         drawProjectilesAndParticles();
         drawHUD();
 
@@ -2971,7 +3487,7 @@
       }
 
       // =========================================================================
-      // 9. INICIO, REINICIO Y BUCLE PRINCIPAL (60 FPS CON REQUESTANIMATIONFRAME)
+      // INICIO, REINICIO Y BUCLE PRINCIPAL
       // =========================================================================
       function startNewGame(fromCheckpoint) {
         sound.unlock();
@@ -2998,6 +3514,18 @@
         document.getElementById('touch-controls').classList.add('visible');
       }
 
+      function startLevel2(hp) {
+        sound.unlock();
+        buildLevel2(hp);
+        releaseAllInputs();
+        gameState = 'PLAYING';
+        document.getElementById('startScreen').classList.add('hidden');
+        document.getElementById('gameOverScreen').classList.add('hidden');
+        document.getElementById('victoryScreen').classList.add('hidden');
+        document.getElementById('pauseScreen').classList.add('hidden');
+        document.getElementById('touch-controls').classList.add('visible');
+      }
+
       function pauseGame() {
         if (gameState !== 'PLAYING') return;
         gameState = 'PAUSED';
@@ -3015,7 +3543,10 @@
       }
 
       document.getElementById('btnStart').addEventListener('click', () => startNewGame(false));
-      document.getElementById('btnRetry').addEventListener('click', () => startNewGame(true));
+      document.getElementById('btnRetry').addEventListener('click', () => {
+        if (currentLevel === 2) startLevel2(savedLevel2Hp);
+        else startNewGame(true);
+      });
       document.getElementById('btnRetryStart').addEventListener('click', () => startNewGame(false));
       document.getElementById('btnPlayAgain').addEventListener('click', () => startNewGame(false));
       document.getElementById('btnQuickRestart').addEventListener('click', () => startNewGame(false));
@@ -3024,13 +3555,11 @@
 
       document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
-      // Pausa automática si el móvil/tablet pasa a vertical
       const portraitMQ = window.matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 900px)');
       const onPortrait = () => { if (portraitMQ.matches) pauseGame(); };
       if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', onPortrait);
       else if (portraitMQ.addListener) portraitMQ.addListener(onPortrait);
 
-      // Pantalla completa (no disponible en iPhone; se oculta si el navegador no la admite)
       const btnFullscreen = document.getElementById('btnFullscreen');
       const fsRoot = document.documentElement;
       const fsRequest = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
@@ -3044,7 +3573,7 @@
               const p = fsRequest.call(fsRoot);
               if (p && p.catch) p.catch(() => {});
             }
-          } catch (err) { /* sin pantalla completa */ }
+          } catch (err) {}
         });
       }
 
@@ -3056,10 +3585,8 @@
         btnAudioToggle.textContent = muted ? '🔇 Silencio' : '🔊 Sonido';
       });
 
-      // Inicializar escena de fondo en pantalla de inicio
       buildLevel();
 
-      // Bucle: subpasos de como máximo 1/60 s para que la física sea consistente a 30/60/120 Hz
       const MAX_STEP = 1 / 60;
       let lastTimestamp = performance.now();
       function gameLoop(timestamp) {
