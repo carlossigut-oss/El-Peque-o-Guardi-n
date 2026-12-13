@@ -417,7 +417,7 @@
       <div class="modal-card">
         <h1 class="modal-title">EL PEQUEÑO GUARDIÁN DEL VALLE</h1>
         <p class="modal-desc">
-          Un humano corrompido por su obsesión de conquistar el mundo —el temible <strong>Jefe Malo</strong>— ha invadido las praderas encantadas con sus espectros, brujos eléctricos y asesinos invisibles. Empuña tu espada brillante, atraviesa bosques, lagos y arenas movedizas y derrota al conquistador para salvar el valle.
+          Un humano corrompido por su obsesión de conquistar el mundo —el temible <strong>Jefe Malo</strong>— ha invadido las praderas encantadas con sus espectros, brujos eléctricos y asesinos invisibles. Empuña tu espada brillante, atraviesa bosques, lagos, dimensiones volcánicas y la peligrosa mazmorra de las arañas para salvar el valle.
         </p>
         <div class="controls-guide guide-kb">
           <div><strong>Moverse:</strong> ◀ / ▶ o teclas A / D</div>
@@ -466,9 +466,9 @@
 
     <div id="victoryScreen" class="overlay-modal hidden">
       <div class="modal-card" style="border-color: rgba(253, 224, 71, 0.88);">
-        <h2 class="modal-title">¡VICTORIA EN EL VALLE!</h2>
+        <h2 class="modal-title">¡NIVEL 3 COMPLETADO — VICTORIA EN EL VALLE!</h2>
         <p class="modal-desc">
-          ¡Has escapado de la dimensión del <strong>Rubtóculus</strong> tras derrotar al <strong>Jefe Malo</strong>! Los bosques, ríos y praderas vuelven a brillar en paz gracias al Pequeño Guardián.
+          ¡Has superado <strong>La Mazmorra de las Arañas</strong> tras derrotar al <strong>Jefe Malo</strong> y cruzar la dimensión del <strong>Rubtóculus</strong>! Los bosques, ríos y praderas vuelven a brillar en paz gracias al Pequeño Guardián.
         </p>
         <div id="victoryStats" class="stats-pill">
           Tiempo: 00:00 | Enemigos derrotados: 0 | Vida restante: 100%
@@ -522,6 +522,7 @@
       const GROUND_Y = 448;
       const LEVEL_WIDTH = 5400;
       const LEVEL2_WIDTH = 4400;
+      const LEVEL3_WIDTH = 5200;
 
       const GRAVITY = 1500;
       const JUMP_VEL = 600;
@@ -629,6 +630,10 @@
           this.noise({ duration: 0.28, filterFreq: 2600, filterType: 'highpass', gain: 0.22 });
           this.tone({ type: 'sawtooth', fStart: 950, fEnd: 130, duration: 0.3, gain: 0.18 });
         }
+        webShoot() {
+          this.noise({ duration: 0.12, filterFreq: 2400, filterType: 'bandpass', gain: 0.18 });
+          this.tone({ type: 'sine', fStart: 780, fEnd: 340, duration: 0.14, gain: 0.14 });
+        }
         heal() {
           const notes = [523.25, 659.25, 783.99, 1046.5];
           notes.forEach((f, idx) => {
@@ -713,7 +718,8 @@
           keys[e.code] = true;
           refreshInput();
           if (gameState === 'GAMEOVER') {
-            if (currentLevel === 2) startLevel2(savedLevel2Hp);
+            if (currentLevel === 3) startLevel3(savedLevel3Hp);
+            else if (currentLevel === 2) startLevel2(savedLevel2Hp);
             else startNewGame(checkpointReached);
           } else {
             startNewGame(false);
@@ -838,11 +844,12 @@
       }
 
       // =========================================================================
-      // ESTADO GLOBAL DEL JUEGO (NIVEL 1 Y NIVEL 2)
+      // ESTADO GLOBAL DEL JUEGO (NIVEL 1, NIVEL 2 Y NIVEL 3)
       // =========================================================================
       let gameState = 'START'; // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER' | 'VICTORY'
       let currentLevel = 1;
       let savedLevel2Hp = 100;
+      let savedLevel3Hp = 100;
       let overlayReadyAt = 0;
       let checkpointReached = false;
       let checkpointTime = 0;
@@ -876,6 +883,20 @@
       let level2Stars = [];
       let level2IntroTimer = 0;
       let exitPortal = null;
+
+      // Entidades del Nivel 3 (La Mazmorra de las Arañas)
+      let dungeonPlatforms = [];
+      let ironGates = [];
+      let floorWebs = [];
+      let giantSpiders = [];
+      let spiderProjectiles = [];
+      let greenWebHeals = [];
+      let level3IntroTimer = 0;
+      let dungeonExit = null;
+      let dungeonTorches = [];
+      let dungeonColumns = [];
+      let dungeonCeilingWebs = [];
+      let touchingFloorWebPrev = false;
 
       function createPlayer(initialHp = 100) {
         return {
@@ -911,6 +932,21 @@
         };
       }
 
+      function clearDungeonEntities() {
+        dungeonPlatforms = [];
+        ironGates = [];
+        floorWebs = [];
+        giantSpiders = [];
+        spiderProjectiles = [];
+        greenWebHeals = [];
+        level3IntroTimer = 0;
+        dungeonExit = null;
+        dungeonTorches = [];
+        dungeonColumns = [];
+        dungeonCeilingWebs = [];
+        touchingFloorWebPrev = false;
+      }
+
       // =========================================================================
       // NIVEL 1: EL VALLE ENCANTADO
       // =========================================================================
@@ -927,6 +963,7 @@
         crabSticks = [];
         exitPortal = null;
         level2IntroTimer = 0;
+        clearDungeonEntities();
         levelTime = 0;
         enemiesDefeated = 0;
         screenShake = 0;
@@ -1045,6 +1082,7 @@
         boss = null;
         meteors = [];
         crabSticks = [];
+        clearDungeonEntities();
         meteorSpawnTimer = 2.0;
         screenShake = 0;
         camera.x = 0;
@@ -1056,7 +1094,6 @@
         player.x = 90;
         player.y = GROUND_Y - player.h;
 
-        // Estrellas parpadeantes en el cielo morado
         level2Stars = [];
         for (let i = 0; i < 115; i++) {
           level2Stars.push({
@@ -1067,52 +1104,39 @@
           });
         }
 
-        // Ríos de lava ardiente
         lavaRivers = [
           { x: 420, w: 230 },
           { x: 980, w: 320 },
-          { x: 1660, w: 580 }, // Gran abismo de lava bajo el reto de salto hacia atrás y arriba
+          { x: 1660, w: 580 },
           { x: 2540, w: 340 },
           { x: 3220, w: 420 }
         ];
 
-        // Rocas volcánicas sólidas
         rocks = [
-          // Tramo 1: Primer río de lava
           { x: 290, y: GROUND_Y - 78, w: 95, h: 78 },
           { x: 495, y: GROUND_Y - 125, w: 85, h: 28, floating: true },
           { x: 690, y: GROUND_Y - 95, w: 105, h: 95 },
 
-          // Tramo 2: Segundo río de lava
           { x: 870, y: GROUND_Y - 110, w: 90, h: 110 },
           { x: 1090, y: GROUND_Y - 165, w: 100, h: 28, floating: true },
           { x: 1330, y: GROUND_Y - 120, w: 110, h: 120 },
 
-          // Tramo 3: RETO DE SALTO DIFÍCIL
-          // 1) Roca base baja para iniciar el ascenso (y = 358)
           { x: 1510, y: GROUND_Y - 90, w: 100, h: 90 },
-          // 2) Roca intermedia adelante sobre la lava (y = 273)
           { x: 1730, y: GROUND_Y - 175, w: 105, h: 28, floating: true },
-          // 3) Roca más alta situada HACIA ATRÁS a la izquierda (y = 183)
           { x: 1520, y: GROUND_Y - 265, w: 110, h: 26, floating: true },
-          // 4) Roca elevada superior para tomar impulso (y = 108)
           { x: 1745, y: GROUND_Y - 340, w: 105, h: 26, floating: true },
-          // 5) Gran monolito rocoso muy alto que solo se supera con doble salto desde la roca superior (y = 83)
           { x: 1960, y: GROUND_Y - 365, w: 120, h: 365 },
 
-          // Tramo 4: Meseta volcánica con cangrejos de lava y ríos posteriores
           { x: 2400, y: GROUND_Y - 105, w: 105, h: 105 },
           { x: 2660, y: GROUND_Y - 155, w: 105, h: 28, floating: true },
           { x: 2920, y: GROUND_Y - 115, w: 115, h: 115 },
 
-          // Tramo 5: Último abismo de lava antes del portal de escape
           { x: 3100, y: GROUND_Y - 90, w: 95, h: 90 },
           { x: 3295, y: GROUND_Y - 150, w: 95, h: 26, floating: true },
           { x: 3480, y: GROUND_Y - 210, w: 95, h: 26, floating: true },
           { x: 3680, y: GROUND_Y - 120, w: 120, h: 120 }
         ];
 
-        // Cangrejos de lava con pinzas ardientes
         lavaCrabs = [
           { id: 'crab_1', x: 795, y: GROUND_Y - 36, w: 46, h: 36, minX: 795, maxX: 865, speed: 110, dir: 1, walkPhase: 0, alive: true },
           { id: 'crab_2', x: 1445, y: GROUND_Y - 36, w: 46, h: 36, minX: 1440, maxX: 1505, speed: 120, dir: -1, walkPhase: 0, alive: true },
@@ -1121,12 +1145,165 @@
           { id: 'crab_5', x: 3840, y: GROUND_Y - 36, w: 46, h: 36, minX: 3810, maxX: 4060, speed: 140, dir: -1, walkPhase: 0, alive: true }
         ];
 
-        // Portal de escape al final del Nivel 2
         exitPortal = {
           x: 4180,
           y: GROUND_Y - 118,
           w: 74,
           h: 112
+        };
+      }
+
+      // =========================================================================
+      // NIVEL 3: LA MAZMORRA DE LAS ARAÑAS
+      // =========================================================================
+      function buildLevel3(carriedHp) {
+        currentLevel = 3;
+        const hpToUse = Math.max(10, Math.round(carriedHp || savedLevel3Hp || 100));
+        savedLevel3Hp = hpToUse;
+
+        particles = [];
+        floatingTexts = [];
+        projectiles = [];
+        bossCutscene = null;
+        trees = [];
+        mushrooms = [];
+        vines = [];
+        lakes = [];
+        quicksands = [];
+        herbs = [];
+        enemies = [];
+        boss = null;
+        lavaRivers = [];
+        rocks = [];
+        meteors = [];
+        lavaCrabs = [];
+        crabSticks = [];
+        exitPortal = null;
+        level2IntroTimer = 0;
+        clearDungeonEntities();
+        screenShake = 0;
+        camera.x = 0;
+        camera.y = 0;
+        camera.arenaLocked = false;
+        level3IntroTimer = 4.6;
+
+        player = createPlayer(hpToUse);
+        player.x = 80;
+        player.y = GROUND_Y - player.h;
+
+        // Antorchas en las paredes de piedra
+        dungeonTorches = [
+          { x: 210, y: 245, green: false, phase: 0.2 },
+          { x: 560, y: 235, green: true, phase: 1.1 },
+          { x: 930, y: 245, green: false, phase: 2.0 },
+          { x: 1320, y: 225, green: true, phase: 0.7 },
+          { x: 1740, y: 245, green: false, phase: 1.8 },
+          { x: 2150, y: 235, green: true, phase: 2.5 },
+          { x: 2560, y: 245, green: false, phase: 0.4 },
+          { x: 2980, y: 220, green: true, phase: 1.5 },
+          { x: 3420, y: 245, green: false, phase: 2.9 },
+          { x: 3860, y: 230, green: true, phase: 0.9 },
+          { x: 4310, y: 245, green: false, phase: 2.2 },
+          { x: 4760, y: 225, green: true, phase: 1.4 }
+        ];
+
+        // Grandes columnas de piedra de fondo
+        dungeonColumns = [340, 780, 1210, 1650, 2090, 2530, 2970, 3410, 3850, 4290, 4730];
+
+        // Telarañas decorativas colgando del techo y esquinas
+        dungeonCeilingWebs = [
+          { x: 140, w: 95, h: 72 },
+          { x: 460, w: 120, h: 86 },
+          { x: 850, w: 88, h: 64 },
+          { x: 1150, w: 130, h: 92 },
+          { x: 1580, w: 105, h: 78 },
+          { x: 1980, w: 125, h: 88 },
+          { x: 2420, w: 96, h: 70 },
+          { x: 2860, w: 135, h: 94 },
+          { x: 3320, w: 110, h: 82 },
+          { x: 3740, w: 120, h: 88 },
+          { x: 4180, w: 100, h: 74 },
+          { x: 4620, w: 130, h: 90 }
+        ];
+
+        // Plataformas de piedra a diferentes alturas para recorrido horizontal y esquiva
+        dungeonPlatforms = [
+          // Zona 1: Plataforma para esquivar proyectiles de las primeras arañas
+          { x: 430, y: GROUND_Y - 96, w: 130, h: 24 },
+          // Zona 2: Plataformas sobre primeras telarañas del suelo
+          { x: 1130, y: GROUND_Y - 102, w: 125, h: 24 },
+          { x: 1380, y: GROUND_Y - 155, w: 120, h: 24 },
+          // Zona 3: Combinación de alturas con arañas y trampas
+          { x: 1940, y: GROUND_Y - 105, w: 135, h: 24 },
+          { x: 2210, y: GROUND_Y - 155, w: 130, h: 24 },
+          // Zona 4: Apoyo antes y después de las primeras rejas de doble salto
+          { x: 2770, y: GROUND_Y - 100, w: 120, h: 24 },
+          { x: 3250, y: GROUND_Y - 105, w: 120, h: 24 },
+          // Zona 5: Desafío final combinado
+          { x: 3820, y: GROUND_Y - 110, w: 130, h: 24 },
+          { x: 4160, y: GROUND_Y - 160, w: 130, h: 24 },
+          { x: 4540, y: GROUND_Y - 110, w: 125, h: 24 }
+        ];
+
+        // Rejas metálicas oscuras:
+        // Salto simple alcanza ~120 px; doble salto alcanza ~215 px.
+        // Con altura de 156 px son imposibles con un solo salto y obligan a usar el doble salto.
+        ironGates = [
+          // Zona 4: Rejas de doble salto
+          { x: 2980, y: GROUND_Y - 156, w: 30, h: 156 },
+          { x: 3440, y: GROUND_Y - 162, w: 30, h: 162 },
+          // Zona 5: Rejas combinadas con telarañas de suelo y arañas
+          { x: 4030, y: GROUND_Y - 158, w: 30, h: 158 },
+          { x: 4440, y: GROUND_Y - 162, w: 30, h: 162 }
+        ];
+
+        // Telarañas pegajosas peligrosas en el suelo (-10% vida por contacto)
+        floorWebs = [
+          // Zona 2: Primeras telarañas peligrosas en el suelo
+          { x: 1050, y: GROUND_Y - 10, w: 85, h: 10 },
+          { x: 1290, y: GROUND_Y - 10, w: 95, h: 10 },
+          { x: 1530, y: GROUND_Y - 10, w: 90, h: 10 },
+          // Zona 3: Combinadas con arañas
+          { x: 1860, y: GROUND_Y - 10, w: 90, h: 10 },
+          { x: 2140, y: GROUND_Y - 10, w: 95, h: 10 },
+          { x: 2440, y: GROUND_Y - 10, w: 90, h: 10 },
+          // Zona 4: Antes y después de las rejas metálicas
+          { x: 2895, y: GROUND_Y - 10, w: 62, h: 10 },
+          { x: 3035, y: GROUND_Y - 10, w: 68, h: 10 },
+          { x: 3355, y: GROUND_Y - 10, w: 62, h: 10 },
+          { x: 3495, y: GROUND_Y - 10, w: 68, h: 10 },
+          // Zona 5: Desafío final antes y después de rejas y arañas
+          { x: 3945, y: GROUND_Y - 10, w: 62, h: 10 },
+          { x: 4085, y: GROUND_Y - 10, w: 68, h: 10 },
+          { x: 4355, y: GROUND_Y - 10, w: 62, h: 10 },
+          { x: 4495, y: GROUND_Y - 10, w: 68, h: 10 }
+        ];
+
+        // Enemigos: Arañas gigantes lanzatelarañas
+        giantSpiders = [
+          // Zona 1: Primeras arañas para aprender a esquivar proyectiles y derrotarlas
+          { id: 'spider_1', x: 520, y: GROUND_Y - 46, w: 60, h: 46, minX: 390, maxX: 680, speed: 95, dir: -1, cooldown: 1.5, shootAnim: 0, walkPhase: 0, alive: true, deathTimer: 0 },
+          { id: 'spider_2', x: 840, y: GROUND_Y - 46, w: 60, h: 46, minX: 730, maxX: 980, speed: 105, dir: -1, cooldown: 1.8, shootAnim: 0, walkPhase: 1.2, alive: true, deathTimer: 0 },
+
+          // Zona 3: Arañas patrullando entre trampas de telaraña en el suelo
+          { id: 'spider_3', x: 2010, y: GROUND_Y - 46, w: 60, h: 46, minX: 1965, maxX: 2125, speed: 110, dir: -1, cooldown: 1.6, shootAnim: 0, walkPhase: 0.5, alive: true, deathTimer: 0 },
+          { id: 'spider_4', x: 2300, y: GROUND_Y - 46, w: 60, h: 46, minX: 2250, maxX: 2425, speed: 115, dir: -1, cooldown: 1.5, shootAnim: 0, walkPhase: 2.1, alive: true, deathTimer: 0 },
+
+          // Zona 4: Araña guardando el tramo intermedio entre rejas
+          { id: 'spider_5', x: 3190, y: GROUND_Y - 46, w: 60, h: 46, minX: 3120, maxX: 3340, speed: 115, dir: -1, cooldown: 1.5, shootAnim: 0, walkPhase: 0.8, alive: true, deathTimer: 0 },
+
+          // Zona 5: Desafío final combinado
+          { id: 'spider_6', x: 3740, y: GROUND_Y - 46, w: 60, h: 46, minX: 3630, maxX: 3925, speed: 120, dir: -1, cooldown: 1.4, shootAnim: 0, walkPhase: 1.4, alive: true, deathTimer: 0 },
+          { id: 'spider_7', x: 4230, y: GROUND_Y - 46, w: 60, h: 46, minX: 4170, maxX: 4340, speed: 125, dir: -1, cooldown: 1.35, shootAnim: 0, walkPhase: 2.6, alive: true, deathTimer: 0 },
+          { id: 'spider_8', x: 4720, y: GROUND_Y - 46, w: 60, h: 46, minX: 4590, maxX: 4880, speed: 130, dir: -1, cooldown: 1.3, shootAnim: 0, walkPhase: 0.3, alive: true, deathTimer: 0 }
+        ];
+
+        // Puerta luminosa de salida al final de la mazmorra
+        dungeonExit = {
+          x: 4980,
+          y: GROUND_Y - 124,
+          w: 78,
+          h: 124
         };
       }
 
@@ -1140,16 +1317,26 @@
             if (en.alive) list.push(en);
           }
           if (boss && boss.alive) list.push(boss);
-        } else {
+        } else if (currentLevel === 2) {
           for (const crab of lavaCrabs) {
             if (crab.alive) list.push(crab);
+          }
+        } else if (currentLevel === 3) {
+          for (const sp of giantSpiders) {
+            if (sp.alive) list.push(sp);
           }
         }
         return list;
       }
 
+      function getCurrentSolidsList() {
+        if (currentLevel === 1) return trees;
+        if (currentLevel === 2) return rocks;
+        return dungeonPlatforms.concat(ironGates);
+      }
+
       function resolveSolidObstacleCollisionsX() {
-        const solids = currentLevel === 1 ? trees : rocks;
+        const solids = getCurrentSolidsList();
         for (const s of solids) {
           if (aabb(player, s)) {
             if (player.vx > 0) player.x = s.x - player.w;
@@ -1160,7 +1347,7 @@
       }
 
       function resolveSolidObstacleCollisionsY() {
-        const solids = currentLevel === 1 ? trees : rocks;
+        const solids = getCurrentSolidsList();
         for (const s of solids) {
           if (aabb(player, s)) {
             if (player.vy > 0) {
@@ -1258,16 +1445,16 @@
         emitParticles(player.x + player.w / 2, player.y + player.h, '#86efac', 12, 150, 3.8, 280);
       }
 
-      function damagePlayer(amount, sourceX, causeText = 'Has sido derrotado en batalla.', upwardBoost = -240) {
-        if (player.invulnTimer > 0 || gameState !== 'PLAYING' || bossCutscene) return;
+      function damagePlayer(amount, sourceX, causeText = 'Has sido derrotado en batalla.', upwardBoost = -240, bypassInvuln = false) {
+        if ((!bypassInvuln && player.invulnTimer > 0) || gameState !== 'PLAYING' || bossCutscene) return;
 
         player.hp = Math.max(0, player.hp - amount);
-        player.invulnTimer = 1.05;
+        if (!bypassInvuln) player.invulnTimer = 1.05;
         screenShake = 8;
         sound.damage();
 
         const knockDir = player.x + player.w / 2 < sourceX ? -1 : 1;
-        if (!player.onVine && !player.inQuicksand) {
+        if (!player.onVine && !player.inQuicksand && upwardBoost !== 0) {
           player.vx = knockDir * 195;
           player.vy = upwardBoost;
           player.onGround = false;
@@ -1304,7 +1491,11 @@
         const btnRetryStart = document.getElementById('btnRetryStart');
         const tipEl = document.getElementById('gameOverTip');
 
-        if (currentLevel === 2) {
+        if (currentLevel === 3) {
+          btnRetry.textContent = 'REINTENTAR NIVEL 3';
+          btnRetryStart.classList.remove('hidden');
+          tipEl.textContent = 'Esquiva las telarañas lanzadas por las arañas, usa el doble salto para superar las rejas metálicas y salta las telarañas del suelo. Derrota arañas para conseguir telarañas verdes curativas.';
+        } else if (currentLevel === 2) {
           btnRetry.textContent = 'REINTENTAR NIVEL 2';
           btnRetryStart.classList.remove('hidden');
           tipEl.textContent = 'Evita los ríos de lava, vigila la caída de meteoritos desde el cielo y derrota a los cangrejos de lava para recuperar vida con sus palitos.';
@@ -1336,7 +1527,7 @@
           bestTxt = ` | Mejor: ${fmt(prevBest)}`;
         }
         document.getElementById('victoryStats').textContent =
-          `Tiempo: ${mins}:${secs} | Enemigos derrotados: ${enemiesDefeated} | Vida restante: ${Math.ceil(player.hp)}%${bestTxt}`;
+          `Nivel 3 Completado | Tiempo: ${mins}:${secs} | Enemigos derrotados: ${enemiesDefeated} | Vida restante: ${Math.ceil(player.hp)}%${bestTxt}`;
         document.getElementById('victoryScreen').classList.remove('hidden');
       }
 
@@ -1371,7 +1562,7 @@
         const portalY = GROUND_Y - 125;
 
         bossCutscene = {
-          phase: 'dialog', // 'dialog' -> 'throw_orb' -> 'absorb'
+          phase: 'dialog',
           timer: 5.2,
           dialogLockTimer: 1.0,
           orbX: bossCenterX,
@@ -1484,6 +1675,7 @@
         }
 
         if (level2IntroTimer > 0) level2IntroTimer = Math.max(0, level2IntroTimer - dt);
+        if (level3IntroTimer > 0) level3IntroTimer = Math.max(0, level3IntroTimer - dt);
 
         if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
         if (player.paralyzedTimer > 0) player.paralyzedTimer = Math.max(0, player.paralyzedTimer - dt);
@@ -1497,7 +1689,7 @@
         }
 
         const isParalyzed = player.paralyzedTimer > 0;
-        const activeLevelWidth = currentLevel === 1 ? LEVEL_WIDTH : LEVEL2_WIDTH;
+        const activeLevelWidth = currentLevel === 1 ? LEVEL_WIDTH : (currentLevel === 2 ? LEVEL2_WIDTH : LEVEL3_WIDTH);
 
         // Comprobar lago profundo (solo Nivel 1)
         let currentLake = null;
@@ -1694,13 +1886,15 @@
                 player.onGround = false;
                 player.jumpsUsed = 1;
                 sound.jump();
-                emitParticles(player.x + player.w / 2, player.y + player.h, currentLevel === 1 ? '#dcfce7' : '#e9d5ff', 9, 130, 3.5, 320);
+                const jumpDustColor = currentLevel === 1 ? '#dcfce7' : (currentLevel === 2 ? '#e9d5ff' : '#86efac');
+                emitParticles(player.x + player.w / 2, player.y + player.h, jumpDustColor, 9, 130, 3.5, 320);
               } else if (input.jumpPressed && player.jumpsUsed < 2) {
                 player.jumpBuffer = 0;
                 player.vy = -DOUBLE_JUMP_VEL;
                 player.jumpsUsed = 2;
                 sound.doubleJump();
-                emitParticles(player.x + player.w / 2, player.y + player.h, currentLevel === 1 ? '#7dd3fc' : '#f472b6', 14, 170, 4, 220);
+                const dblJumpColor = currentLevel === 1 ? '#7dd3fc' : (currentLevel === 2 ? '#f472b6' : '#4ade80');
+                emitParticles(player.x + player.w / 2, player.y + player.h, dblJumpColor, 14, 170, 4, 220);
               }
             }
 
@@ -1804,8 +1998,7 @@
                 }
               }
             }
-          } else {
-            // Nivel 2: derrotar cangrejos de lava genera palitos de cangrejo curativos (+20% VIDA)
+          } else if (currentLevel === 2) {
             for (const crab of lavaCrabs) {
               if (!crab.alive || player.attackHitIds.has(crab.id)) continue;
               if (aabb(swordBox, crab)) {
@@ -1823,6 +2016,30 @@
                   w: 28,
                   h: 18,
                   vy: -240,
+                  bob: 0,
+                  collected: false
+                });
+              }
+            }
+          } else if (currentLevel === 3) {
+            // Nivel 3: Derrotar arañas gigantes suelta una telaraña verde curativa (+10% vida)
+            for (const sp of giantSpiders) {
+              if (!sp.alive || player.attackHitIds.has(sp.id)) continue;
+              if (aabb(swordBox, sp)) {
+                sp.alive = false;
+                sp.deathTimer = 0.45;
+                player.attackHitIds.add(sp.id);
+                enemiesDefeated++;
+                screenShake = 6;
+                sound.enemyDefeat();
+                emitParticles(sp.x + sp.w / 2, sp.y + sp.h / 2, '#4ade80', 22, 230, 4.5, 340);
+                emitFloatingText(sp.x + sp.w / 2, sp.y - 12, '¡ARAÑA DERROTADA!', '#86efac');
+
+                greenWebHeals.push({
+                  x: sp.x + sp.w / 2 - 16,
+                  y: GROUND_Y - 22,
+                  w: 32,
+                  h: 20,
                   bob: 0,
                   collected: false
                 });
@@ -2045,7 +2262,6 @@
                 }
               }
 
-              // Separación sólida por centros entre Jefe Malo y Protagonista
               if (aabb(player, boss)) {
                 const pCenterX = player.x + player.w / 2;
                 const bCenterX = boss.x + boss.w / 2;
@@ -2062,7 +2278,6 @@
             }
           }
 
-          // Proyectiles
           for (let i = projectiles.length - 1; i >= 0; i--) {
             const p = projectiles[i];
             p.x += p.vx * dt;
@@ -2086,7 +2301,6 @@
         // LÓGICA ESPECÍFICA DEL NIVEL 2 (LA DIMENSIÓN DEL RUBTÓCULUS)
         // ---------------------------------------------------------------------
         if (currentLevel === 2) {
-          // Ríos de lava ardiente
           if (player.y + player.h >= GROUND_Y - 1) {
             for (const lava of lavaRivers) {
               if (player.x + player.w * 0.7 > lava.x && player.x + player.w * 0.3 < lava.x + lava.w) {
@@ -2098,7 +2312,6 @@
             }
           }
 
-          // Caída periódica de meteoritos ardientes desde el cielo morado
           meteorSpawnTimer -= dt;
           if (meteorSpawnTimer <= 0 && player.x < LEVEL2_WIDTH - 480) {
             meteorSpawnTimer = 2.1 + Math.random() * 1.4;
@@ -2149,7 +2362,6 @@
             }
           }
 
-          // Cangrejos de lava con colisión sólida
           for (const crab of lavaCrabs) {
             if (!crab.alive) continue;
             crab.x += crab.dir * crab.speed * dt;
@@ -2164,7 +2376,6 @@
             }
           }
 
-          // Palitos de cangrejo curativos (+20% VIDA)
           for (let i = crabSticks.length - 1; i >= 0; i--) {
             const st = crabSticks[i];
             if (st.collected) continue;
@@ -2188,8 +2399,137 @@
             }
           }
 
-          // Portal de salida del Nivel 2
+          // Portal de transición hacia el Nivel 3: La Mazmorra de las Arañas
           if (exitPortal && aabb(player, exitPortal)) {
+            sound.portal();
+            buildLevel3(player.hp);
+            return;
+          }
+        }
+
+        // ---------------------------------------------------------------------
+        // LÓGICA ESPECÍFICA DEL NIVEL 3 (LA MAZMORRA DE LAS ARAÑAS)
+        // ---------------------------------------------------------------------
+        if (currentLevel === 3) {
+          const playerCenterX = player.x + player.w / 2;
+          const playerCenterY = player.y + player.h / 2;
+
+          // 1) Arañas gigantes lanzatelarañas
+          for (const sp of giantSpiders) {
+            if (!sp.alive) {
+              if (sp.deathTimer > 0) sp.deathTimer = Math.max(0, sp.deathTimer - dt);
+              continue;
+            }
+
+            sp.x += sp.dir * sp.speed * dt;
+            sp.walkPhase += dt * 13;
+            if (sp.x <= sp.minX) { sp.x = sp.minX; sp.dir = 1; }
+            else if (sp.x + sp.w >= sp.maxX) { sp.x = sp.maxX - sp.w; sp.dir = -1; }
+
+            if (sp.shootAnim > 0) sp.shootAnim = Math.max(0, sp.shootAnim - dt * 3.0);
+            sp.cooldown -= dt;
+
+            const distX = playerCenterX - (sp.x + sp.w / 2);
+            const distY = Math.abs(playerCenterY - (sp.y + sp.h / 2));
+
+            // Detección del jugador y disparo de proyectiles de telaraña hacia su posición
+            if (Math.abs(distX) < 430 && distY < 220 && sp.cooldown <= 0) {
+              sp.dir = distX >= 0 ? 1 : -1;
+              sp.cooldown = 2.15;
+              sp.shootAnim = 1.0;
+              sound.webShoot();
+
+              const startX = sp.x + sp.w / 2 + sp.dir * 26;
+              const startY = sp.y + sp.h * 0.45;
+              const dx = playerCenterX - startX;
+              const dy = (playerCenterY - 4) - startY;
+              const dist = Math.max(1, Math.hypot(dx, dy));
+              const projSpeed = 325;
+
+              spiderProjectiles.push({
+                x: startX - 11,
+                y: startY - 11,
+                w: 22,
+                h: 22,
+                vx: (dx / dist) * projSpeed,
+                vy: (dy / dist) * projSpeed,
+                spin: 0,
+                life: 2.3
+              });
+            }
+
+            // Contacto directo con la araña gigante
+            if (aabb(player, sp)) {
+              separateMovingEnemyFromPlayer(sp, sp.minX, sp.maxX - sp.w);
+              damagePlayer(15, sp.x + sp.w / 2, 'Una araña gigante te ha atrapado en la mazmorra.');
+              if (gameState !== 'PLAYING') return;
+            }
+          }
+
+          // 2) Proyectiles de telaraña (-20% de vida)
+          for (let i = spiderProjectiles.length - 1; i >= 0; i--) {
+            const wp = spiderProjectiles[i];
+            wp.x += wp.vx * dt;
+            wp.y += wp.vy * dt;
+            wp.spin += dt * 9;
+            wp.life -= dt;
+
+            let hitSolid = false;
+            for (const s of getCurrentSolidsList()) {
+              if (aabb(wp, s)) { hitSolid = true; break; }
+            }
+            if (hitSolid || wp.y + wp.h >= GROUND_Y || wp.life <= 0) {
+              emitParticles(wp.x + wp.w / 2, wp.y + wp.h / 2, '#e2e8f0', 6, 95, 3, 180);
+              spiderProjectiles.splice(i, 1);
+              continue;
+            }
+
+            if (aabb(player, wp)) {
+              emitParticles(wp.x + wp.w / 2, wp.y + wp.h / 2, '#f8fafc', 14, 160, 4, 220);
+              damagePlayer(20, wp.x + wp.w / 2, 'La telaraña de una araña gigante te ha debilitado.');
+              spiderProjectiles.splice(i, 1);
+              if (gameState !== 'PLAYING') return;
+            }
+          }
+
+          // 3) Telarañas pegajosas peligrosas en el suelo (-10% de vida una sola vez por contacto)
+          let touchingAnyFloorWeb = false;
+          let hitWebCenterX = playerCenterX;
+          for (const fw of floorWebs) {
+            if (aabb(player, fw)) {
+              touchingAnyFloorWeb = true;
+              hitWebCenterX = fw.x + fw.w / 2;
+              break;
+            }
+          }
+
+          if (touchingAnyFloorWeb && !touchingFloorWebPrev) {
+            emitParticles(playerCenterX, GROUND_Y - 4, '#cbd5e1', 12, 130, 3.5, 220);
+            damagePlayer(10, hitWebCenterX, 'Has pisado una telaraña venenosa de la mazmorra.', 0, true);
+            if (gameState !== 'PLAYING') return;
+          }
+          touchingFloorWebPrev = touchingAnyFloorWeb;
+
+          // 4) Telarañas verdes curativas (+10% de vida sin superar 100%)
+          for (let i = greenWebHeals.length - 1; i >= 0; i--) {
+            const gw = greenWebHeals[i];
+            if (gw.collected) continue;
+            gw.bob += dt * 4.2;
+
+            if (aabb(player, gw)) {
+              gw.collected = true;
+              const prevHp = player.hp;
+              player.hp = Math.min(player.maxHp, player.hp + 10);
+              const gained = Math.round(player.hp - prevHp);
+              sound.heal();
+              emitParticles(gw.x + gw.w / 2, gw.y + gw.h / 2, '#22c55e', 22, 190, 4.8, 150);
+              emitFloatingText(gw.x + gw.w / 2, gw.y - 14, gained > 0 ? `+${gained}% VIDA` : 'VIDA AL 100%', '#4ade80');
+              greenWebHeals.splice(i, 1);
+            }
+          }
+
+          // 5) Salida al final de La Mazmorra de las Arañas
+          if (dungeonExit && aabb(player, dungeonExit)) {
             triggerVictory();
             return;
           }
@@ -2291,7 +2631,6 @@
         ctx.arc(0, 0, radius * 2.1, 0, Math.PI * 2);
         ctx.fill();
 
-        // Octágono regular exterior (Rubtóculus)
         const sides = 8;
         ctx.beginPath();
         for (let i = 0; i < sides; i++) {
@@ -2312,7 +2651,6 @@
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Faceta octogonal interior brillante
         ctx.beginPath();
         for (let i = 0; i < sides; i++) {
           const a = (i * Math.PI * 2) / sides;
@@ -2325,7 +2663,6 @@
         ctx.fillStyle = 'rgba(254, 249, 195, 0.75)';
         ctx.fill();
 
-        // Destellos centelleantes
         const sparkle = 0.6 + 0.4 * Math.sin(levelTime * 18);
         ctx.strokeStyle = `rgba(255, 255, 255, ${sparkle})`;
         ctx.lineWidth = 2;
@@ -2408,8 +2745,148 @@
       // DIBUJO DE FONDOS, TERRENO, PERSONAJE Y ENEMIGOS
       // =========================================================================
       function drawBackground() {
+        if (currentLevel === 3) {
+          // Fondo de mazmorra oscura de piedra antigua y agrietada
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+          bgGrad.addColorStop(0, '#090b10');
+          bgGrad.addColorStop(0.5, '#131720');
+          bgGrad.addColorStop(1, '#1b202c');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          // Sillar de bloques de piedra antigua en la pared del fondo (parallax)
+          const brickW = 96;
+          const brickH = 48;
+          const parallaxX = camera.x * 0.45;
+          const startCol = Math.floor(parallaxX / brickW) - 1;
+          const endCol = startCol + Math.ceil(W / brickW) + 3;
+
+          for (let row = 0; row < Math.ceil(GROUND_Y / brickH); row++) {
+            const by = row * brickH;
+            const offset = (row % 2) * (brickW / 2);
+            for (let col = startCol; col <= endCol; col++) {
+              const bx = col * brickW - parallaxX + offset;
+              const seed = Math.abs(Math.sin(col * 12.9898 + row * 78.233));
+              ctx.fillStyle = seed > 0.65 ? '#161b26' : (seed > 0.3 ? '#1e2433' : '#11151e');
+              ctx.fillRect(bx + 1, by + 1, brickW - 2, brickH - 2);
+
+              ctx.strokeStyle = '#0a0d14';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(bx, by, brickW, brickH);
+
+              // Grietas en algunas piedras
+              if (seed > 0.72) {
+                ctx.strokeStyle = 'rgba(5, 7, 12, 0.85)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(bx + 18, by + 8);
+                ctx.lineTo(bx + 32, by + 22);
+                ctx.lineTo(bx + 26, by + 38);
+                ctx.stroke();
+              }
+            }
+          }
+
+          // Grandes columnas de piedra
+          for (const colX of dungeonColumns) {
+            const sx = colX - camera.x * 0.72;
+            if (sx + 70 < -40 || sx > W + 40) continue;
+
+            const colGrad = ctx.createLinearGradient(sx, 0, sx + 64, 0);
+            colGrad.addColorStop(0, '#0f131a');
+            colGrad.addColorStop(0.35, '#272f3f');
+            colGrad.addColorStop(0.75, '#191f2b');
+            colGrad.addColorStop(1, '#090c12');
+            ctx.fillStyle = colGrad;
+            ctx.fillRect(sx, 0, 64, GROUND_Y);
+
+            // Capitel y basa de columna
+            ctx.fillStyle = '#333d52';
+            ctx.fillRect(sx - 8, 0, 80, 24);
+            ctx.fillRect(sx - 8, GROUND_Y - 26, 80, 26);
+
+            // Grietas verticales en columnas
+            ctx.strokeStyle = 'rgba(8, 10, 16, 0.8)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx + 24, 60);
+            ctx.lineTo(sx + 29, 130);
+            ctx.lineTo(sx + 21, 195);
+            ctx.stroke();
+          }
+
+          // Antorchas con iluminación cálida o verde venenosa
+          for (const torch of dungeonTorches) {
+            const sx = torch.x - camera.x;
+            if (sx < -160 || sx > W + 160) continue;
+
+            const flicker = 0.88 + Math.sin(levelTime * 15 + torch.phase) * 0.12;
+            const radius = 145 * flicker;
+            const glow = ctx.createRadialGradient(sx, torch.y - 12, 4, sx, torch.y - 12, radius);
+            if (torch.green) {
+              glow.addColorStop(0, 'rgba(74, 222, 128, 0.55)');
+              glow.addColorStop(0.45, 'rgba(22, 163, 74, 0.22)');
+              glow.addColorStop(1, 'rgba(22, 163, 74, 0)');
+            } else {
+              glow.addColorStop(0, 'rgba(251, 191, 36, 0.52)');
+              glow.addColorStop(0.45, 'rgba(234, 88, 12, 0.2)');
+              glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+            }
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(sx, torch.y - 12, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Soporte de hierro de la antorcha
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(sx - 4, torch.y, 8, 26);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(sx - 7, torch.y - 2, 14, 5);
+
+            // Llama animada
+            const flameH = 18 * flicker;
+            ctx.fillStyle = torch.green ? '#22c55e' : '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(sx - 7, torch.y - 2);
+            ctx.quadraticCurveTo(sx - 8, torch.y - 12, sx, torch.y - 2 - flameH);
+            ctx.quadraticCurveTo(sx + 8, torch.y - 12, sx + 7, torch.y - 2);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = torch.green ? '#bbf7d0' : '#fef08a';
+            ctx.beginPath();
+            ctx.arc(sx, torch.y - 7, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Telarañas decorativas colgando del techo y esquinas
+          for (const cw of dungeonCeilingWebs) {
+            const sx = cw.x - camera.x;
+            if (sx + cw.w < -40 || sx > W + 40) continue;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.34)';
+            ctx.lineWidth = 1.4;
+            const cx = sx + cw.w / 2;
+            for (let k = 0; k <= 5; k++) {
+              const tx = sx + (cw.w / 5) * k;
+              ctx.beginPath();
+              ctx.moveTo(tx, 0);
+              ctx.quadraticCurveTo(cx, cw.h * 0.45, cx, cw.h);
+              ctx.stroke();
+            }
+            for (let arcIdx = 1; arcIdx <= 3; arcIdx++) {
+              const r = (cw.w * 0.45) * (arcIdx / 3);
+              ctx.beginPath();
+              ctx.arc(cx, 0, r, 0.15, Math.PI - 0.15);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+          return;
+        }
+
         if (currentLevel === 2) {
-          // Cielo morado estrellado de la otra dimensión
           const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
           skyGrad.addColorStop(0, '#140b2e');
           skyGrad.addColorStop(0.55, '#3b0764');
@@ -2417,7 +2894,6 @@
           ctx.fillStyle = skyGrad;
           ctx.fillRect(0, 0, W, H);
 
-          // Estrellas parpadeantes
           for (const st of level2Stars) {
             const sx = ((st.x - camera.x * 0.12) % W + W) % W;
             const alpha = 0.45 + 0.55 * Math.abs(Math.sin(levelTime * 2.5 + st.twinkle));
@@ -2427,7 +2903,6 @@
             ctx.fill();
           }
 
-          // Luna/planeta dimensional púrpura
           const moonX = 790 - camera.x * 0.03;
           const moonY = 88;
           const moonHalo = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 80);
@@ -2444,7 +2919,6 @@
           ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
           ctx.fill();
 
-          // Montañas volcánicas oscuras
           ctx.fillStyle = '#2e1065';
           ctx.beginPath();
           ctx.moveTo(0, GROUND_Y);
@@ -2536,8 +3010,163 @@
       }
 
       function drawTerrain() {
+        if (currentLevel === 3) {
+          // Suelo de piedra antigua de la mazmorra
+          ctx.fillStyle = '#11151c';
+          ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(0, GROUND_Y, W, 14);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(0, GROUND_Y, W, 4);
+
+          const startTile = Math.floor(camera.x / 64) * 64;
+          for (let wx = startTile; wx < camera.x + W + 64; wx += 64) {
+            const sx = wx - camera.x;
+            ctx.strokeStyle = '#090c10';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sx, GROUND_Y, 64, 46);
+            ctx.strokeRect(sx + 32, GROUND_Y + 46, 64, 46);
+
+            // Detalles de piedra deteriorada
+            if ((wx / 64) % 3 === 0) {
+              ctx.fillStyle = '#0b0e14';
+              ctx.beginPath();
+              ctx.moveTo(sx + 14, GROUND_Y);
+              ctx.lineTo(sx + 24, GROUND_Y + 8);
+              ctx.lineTo(sx + 34, GROUND_Y);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Plataformas de piedra elevadas
+          for (const pl of dungeonPlatforms) {
+            const sx = pl.x - camera.x;
+            if (sx + pl.w < -40 || sx > W + 40) continue;
+
+            const platGrad = ctx.createLinearGradient(sx, pl.y, sx, pl.y + pl.h);
+            platGrad.addColorStop(0, '#475569');
+            platGrad.addColorStop(0.4, '#334155');
+            platGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = platGrad;
+            ctx.beginPath();
+            ctx.roundRect(sx, pl.y, pl.w, pl.h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+
+            // Musgo/líquenes verdosos tenues en el borde
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
+            ctx.fillRect(sx + 10, pl.y, pl.w - 20, 3);
+          }
+
+          // Rejas metálicas oscuras (obstáculo de doble salto)
+          for (const gate of ironGates) {
+            const sx = gate.x - camera.x;
+            if (sx + gate.w < -40 || sx > W + 40) continue;
+
+            // Marco exterior de hierro oscuro
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(sx, gate.y, 6, gate.h);
+            ctx.fillRect(sx + gate.w - 6, gate.y, 6, gate.h);
+            ctx.fillRect(sx - 2, gate.y, gate.w + 4, 10);
+            ctx.fillRect(sx - 2, gate.y + gate.h * 0.5, gate.w + 4, 8);
+
+            // Barrotes verticales metálicos con puntas de lanza
+            const bars = 4;
+            for (let b = 0; b < bars; b++) {
+              const bx = sx + 4 + (b * (gate.w - 11)) / (bars - 1);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(bx, gate.y - 6, 3.5, gate.h + 6);
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(bx, gate.y - 6, 1.2, gate.h + 6);
+
+              // Punta metálica superior
+              ctx.fillStyle = '#cbd5e1';
+              ctx.beginPath();
+              ctx.moveTo(bx - 1.5, gate.y - 6);
+              ctx.lineTo(bx + 1.75, gate.y - 14);
+              ctx.lineTo(bx + 5, gate.y - 6);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Telarañas pegajosas peligrosas en el suelo (blanco grisáceo)
+          for (const fw of floorWebs) {
+            const sx = fw.x - camera.x;
+            if (sx + fw.w < -40 || sx > W + 40) continue;
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(sx + fw.w / 2, GROUND_Y - 3, fw.w / 2, 7, 0, Math.PI, Math.PI * 2);
+            ctx.fill();
+
+            // Hilos entrelazados blanco grisáceos
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let ox = 4; ox <= fw.w - 4; ox += 12) {
+              ctx.moveTo(sx + ox, GROUND_Y);
+              ctx.quadraticCurveTo(sx + ox + 6, GROUND_Y - 12, sx + Math.min(fw.w - 2, ox + 12), GROUND_Y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(sx + 2, GROUND_Y - 3);
+            ctx.lineTo(sx + fw.w - 2, GROUND_Y - 3);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Salida iluminada al final de la mazmorra
+          if (dungeonExit) {
+            const ex = dungeonExit.x - camera.x;
+            const ey = dungeonExit.y;
+            const ew = dungeonExit.w;
+            const eh = dungeonExit.h;
+            const cx = ex + ew / 2;
+            const cy = ey + eh / 2;
+
+            const exitGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 95);
+            exitGlow.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+            exitGlow.addColorStop(0.45, 'rgba(74, 222, 128, 0.6)');
+            exitGlow.addColorStop(1, 'rgba(74, 222, 128, 0)');
+            ctx.fillStyle = exitGlow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 95, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Arco de piedra de salida
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.roundRect(ex - 8, ey - 8, ew + 16, eh + 8, [44, 44, 0, 0]);
+            ctx.fill();
+
+            const doorGrad = ctx.createLinearGradient(ex, ey, ex, ey + eh);
+            doorGrad.addColorStop(0, '#fef08a');
+            doorGrad.addColorStop(0.5, '#4ade80');
+            doorGrad.addColorStop(1, '#059669');
+            ctx.fillStyle = doorGrad;
+            ctx.beginPath();
+            ctx.roundRect(ex, ey, ew, eh, [38, 38, 0, 0]);
+            ctx.fill();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '900 13px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('SALIDA', cx, ey - 14);
+          }
+          return;
+        }
+
         if (currentLevel === 2) {
-          // Suelo volcánico oscuro
           ctx.fillStyle = '#1e1b4b';
           ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
 
@@ -2546,7 +3175,6 @@
           ctx.fillStyle = '#9333ea';
           ctx.fillRect(0, GROUND_Y, W, 4);
 
-          // Ríos de lava ardiente
           for (const lava of lavaRivers) {
             const sx = lava.x - camera.x;
             if (sx + lava.w < -40 || sx > W + 40) continue;
@@ -2569,7 +3197,6 @@
             ctx.stroke();
           }
 
-          // Rocas volcánicas sólidas
           for (const rk of rocks) {
             const sx = rk.x - camera.x;
             if (sx + rk.w < -40 || sx > W + 40) continue;
@@ -2591,7 +3218,6 @@
             ctx.fillRect(sx + 8, rk.y + 3, rk.w - 16, 3);
           }
 
-          // Portal de salida del Nivel 2
           if (exitPortal) {
             const ex = exitPortal.x + exitPortal.w / 2 - camera.x;
             const ey = exitPortal.y + exitPortal.h / 2;
@@ -2974,11 +3600,177 @@
             '#38bdf8'
           );
         }
+
+        if (currentLevel === 3 && level3IntroTimer > 0) {
+          drawSpeechBubble(
+            cx,
+            sy - 8,
+            '¡NIVEL 3: LA MAZMORRA DE LAS ARAÑAS! Cuidado con sus telarañas y usa el doble salto en las rejas.',
+            '#4ade80'
+          );
+        }
       }
 
       function drawEnemiesAndBoss() {
+        if (currentLevel === 3) {
+          // Arañas gigantes (vivas y animación de derrota)
+          for (const sp of giantSpiders) {
+            if (!sp.alive && sp.deathTimer <= 0) continue;
+            const sx = sp.x - camera.x;
+            if (sx + sp.w < -80 || sx > W + 80) continue;
+
+            ctx.save();
+            const cx = sx + sp.w / 2;
+            const cy = sp.y + sp.h / 2;
+
+            if (!sp.alive) {
+              const t = 1 - sp.deathTimer / 0.45;
+              ctx.globalAlpha = Math.max(0, 1 - t);
+              ctx.translate(cx, cy + 8);
+              ctx.scale(1 + t * 0.25, Math.max(0.15, 1 - t * 0.85));
+              ctx.translate(-cx, -cy);
+            }
+
+            const legSwing = sp.alive ? Math.sin(sp.walkPhase) * 5 : 0;
+            const shootPulse = sp.shootAnim > 0 ? Math.sin(sp.shootAnim * Math.PI) * 4 : 0;
+
+            // 8 patas articuladas oscuras
+            ctx.strokeStyle = '#090d16';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            for (const side of [-1, 1]) {
+              for (let idx = 0; idx < 4; idx++) {
+                const baseOffX = side * (10 + idx * 4);
+                const kneeX = cx + side * (22 + idx * 4);
+                const kneeY = cy - 10 + (idx % 2 === 0 ? legSwing : -legSwing);
+                const footX = cx + side * (28 + idx * 4);
+                const footY = sp.y + sp.h;
+
+                ctx.beginPath();
+                ctx.moveTo(cx + baseOffX, cy + 2);
+                ctx.lineTo(kneeX, kneeY);
+                ctx.lineTo(footX, footY);
+                ctx.stroke();
+              }
+            }
+
+            // Abdomen grande peludo oscuro con marcas verdes venenosas
+            const abdGrad = ctx.createRadialGradient(cx - sp.dir * 8, cy - 6, 4, cx - sp.dir * 6, cy - 2, 24);
+            abdGrad.addColorStop(0, '#334155');
+            abdGrad.addColorStop(0.6, '#1e293b');
+            abdGrad.addColorStop(1, '#090d16');
+            ctx.fillStyle = abdGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx - sp.dir * 7, cy - 2 - shootPulse * 0.4, 21, 16 + shootPulse * 0.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Marca venenosa en el abdomen
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.moveTo(cx - sp.dir * 8, cy - 9);
+            ctx.lineTo(cx - sp.dir * 3, cy - 2);
+            ctx.lineTo(cx - sp.dir * 8, cy + 5);
+            ctx.lineTo(cx - sp.dir * 13, cy - 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Cefalotórax / cabeza
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(cx + sp.dir * 13, cy + 3, 13, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Múltiples ojos rojos brillantes
+            ctx.fillStyle = '#ef4444';
+            const eyeBaseX = cx + sp.dir * 18;
+            ctx.beginPath();
+            ctx.arc(eyeBaseX, cy - 1, 3.2, 0, Math.PI * 2);
+            ctx.arc(eyeBaseX - sp.dir * 4, cy + 4, 2.5, 0, Math.PI * 2);
+            ctx.arc(eyeBaseX + sp.dir * 2, cy + 5, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Quelíceros / colmillos que brillan al lanzar telaraña
+            ctx.fillStyle = sp.shootAnim > 0 ? '#4ade80' : '#cbd5e1';
+            ctx.beginPath();
+            ctx.moveTo(eyeBaseX + sp.dir * 2, cy + 8);
+            ctx.lineTo(eyeBaseX + sp.dir * 8, cy + 16);
+            ctx.lineTo(eyeBaseX - sp.dir * 1, cy + 12);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+          }
+
+          // Telarañas verdes curativas (+10% vida)
+          for (const gw of greenWebHeals) {
+            if (gw.collected) continue;
+            const sx = gw.x - camera.x;
+            const sy = gw.y + Math.sin(gw.bob) * 3.5;
+            const cx = sx + gw.w / 2;
+            const cy = sy + gw.h / 2;
+
+            // Resplandor verde brillante
+            const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+            glow.addColorStop(0, 'rgba(134, 239, 172, 0.95)');
+            glow.addColorStop(0.5, 'rgba(34, 197, 94, 0.55)');
+            glow.addColorStop(1, 'rgba(34, 197, 94, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Estructura de telaraña verde curativa
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 2;
+            for (let a = 0; a < Math.PI; a += Math.PI / 4) {
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * -13, Math.sin(a) * -9);
+              ctx.lineTo(Math.cos(a) * 13, Math.sin(a) * 9);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = '#bbf7d0';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 5.5, 3.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Proyectiles de telaraña lanzados por las arañas
+          for (const wp of spiderProjectiles) {
+            const sx = wp.x - camera.x;
+            const cx = sx + wp.w / 2;
+            const cy = wp.y + wp.h / 2;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(wp.spin);
+
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            for (let k = 0; k < 4; k++) {
+              const ang = (k * Math.PI) / 4;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(ang) * -13, Math.sin(ang) * -13);
+              ctx.lineTo(Math.cos(ang) * 13, Math.sin(ang) * 13);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+          return;
+        }
+
         if (currentLevel === 2) {
-          // Cangrejos de lava con pinzas ardientes
           for (const crab of lavaCrabs) {
             if (!crab.alive) continue;
             const sx = crab.x - camera.x;
@@ -3028,7 +3820,6 @@
             ctx.fill();
           }
 
-          // Palitos de cangrejo curativos (blanco y rojo/naranja)
           for (const st of crabSticks) {
             if (st.collected) continue;
             const sx = st.x - camera.x;
@@ -3056,7 +3847,6 @@
             ctx.restore();
           }
 
-          // Meteoritos cayendo
           for (const mt of meteors) {
             const sx = mt.x - camera.x;
             if (mt.warnTimer > 0) {
@@ -3346,24 +4136,27 @@
 
         ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
         ctx.beginPath();
-        ctx.roundRect(14, 12, 250, 58, 12);
+        ctx.roundRect(14, 12, 275, 58, 12);
         ctx.fill();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
         ctx.fillStyle = '#f8fafc';
-        ctx.font = '800 15px system-ui, sans-serif';
+        ctx.font = '800 14px system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(currentLevel === 2 ? 'DIMENSIÓN RUBTÓCULUS' : 'PEQUEÑO GUARDIÁN', 26, 33);
+        const hudTitle = currentLevel === 3
+          ? 'NIVEL 3: MAZMORRA ARAÑAS'
+          : (currentLevel === 2 ? 'DIMENSIÓN RUBTÓCULUS' : 'PEQUEÑO GUARDIÁN');
+        ctx.fillText(hudTitle, 26, 33);
 
         const hpPct = clamp(player.hp / player.maxHp, 0, 1);
         ctx.textAlign = 'right';
-        ctx.fillText(`${Math.ceil(player.hp)}%`, 252, 33);
+        ctx.fillText(`${Math.ceil(player.hp)}%`, 277, 33);
 
         ctx.fillStyle = '#1e293b';
         ctx.beginPath();
-        ctx.roundRect(26, 40, 224, 18, 9);
+        ctx.roundRect(26, 40, 251, 18, 9);
         ctx.fill();
 
         let hpColor = '#22c55e';
@@ -3373,8 +4166,30 @@
         if (hpPct > 0) {
           ctx.fillStyle = hpColor;
           ctx.beginPath();
-          ctx.roundRect(26, 40, 224 * hpPct, 18, 9);
+          ctx.roundRect(26, 40, 251 * hpPct, 18, 9);
           ctx.fill();
+        }
+
+        // Banner de presentación del Nivel 3
+        if (currentLevel === 3 && level3IntroTimer > 0) {
+          const alpha = clamp(level3IntroTimer / 0.8, 0, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const bannerW = 470;
+          const bannerX = (W - bannerW) / 2;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(bannerX, 78, bannerW, 42, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#86efac';
+          ctx.font = '900 17px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🕷️ NIVEL 3: LA MAZMORRA DE LAS ARAÑAS', W / 2, 105);
+          ctx.restore();
         }
 
         let statusBanner = null;
@@ -3526,6 +4341,18 @@
         document.getElementById('touch-controls').classList.add('visible');
       }
 
+      function startLevel3(hp) {
+        sound.unlock();
+        buildLevel3(hp);
+        releaseAllInputs();
+        gameState = 'PLAYING';
+        document.getElementById('startScreen').classList.add('hidden');
+        document.getElementById('gameOverScreen').classList.add('hidden');
+        document.getElementById('victoryScreen').classList.add('hidden');
+        document.getElementById('pauseScreen').classList.add('hidden');
+        document.getElementById('touch-controls').classList.add('visible');
+      }
+
       function pauseGame() {
         if (gameState !== 'PLAYING') return;
         gameState = 'PAUSED';
@@ -3544,7 +4371,8 @@
 
       document.getElementById('btnStart').addEventListener('click', () => startNewGame(false));
       document.getElementById('btnRetry').addEventListener('click', () => {
-        if (currentLevel === 2) startLevel2(savedLevel2Hp);
+        if (currentLevel === 3) startLevel3(savedLevel3Hp);
+        else if (currentLevel === 2) startLevel2(savedLevel2Hp);
         else startNewGame(true);
       });
       document.getElementById('btnRetryStart').addEventListener('click', () => startNewGame(false));
